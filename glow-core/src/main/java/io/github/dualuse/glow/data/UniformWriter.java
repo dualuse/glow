@@ -1,12 +1,12 @@
 package io.github.dualuse.glow.data;
 
-import static io.github.dualuse.glam.GLES20.glUniform1f;
-import static io.github.dualuse.glam.GLES20.glUniform1i;
-import static io.github.dualuse.glam.GLES20.glUniform2f;
-import static io.github.dualuse.glam.GLES20.glUniform3f;
-import static io.github.dualuse.glam.GLES20.glUniform4f;
-import static io.github.dualuse.glam.GLES20.glUniformMatrix3fv;
-import static io.github.dualuse.glam.GLES20.glUniformMatrix4fv;
+import static io.github.dualuse.glam.GLAM.glUniform1f;
+import static io.github.dualuse.glam.GLAM.glUniform1i;
+import static io.github.dualuse.glam.GLAM.glUniform2f;
+import static io.github.dualuse.glam.GLAM.glUniform3f;
+import static io.github.dualuse.glam.GLAM.glUniform4f;
+import static io.github.dualuse.glam.GLAM.glUniformMatrix3fv;
+import static io.github.dualuse.glam.GLAM.glUniformMatrix4fv;
 
 public abstract class UniformWriter {
     protected abstract int getLocation();

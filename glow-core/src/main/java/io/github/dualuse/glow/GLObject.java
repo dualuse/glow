@@ -1,12 +1,12 @@
 package io.github.dualuse.glow;
 
-import static io.github.dualuse.glam.GLES20.GL_INVALID_ENUM;
-import static io.github.dualuse.glam.GLES20.GL_INVALID_OPERATION;
-import static io.github.dualuse.glam.GLES20.GL_INVALID_VALUE;
-import static io.github.dualuse.glam.GLES20.GL_NO_ERROR;
-import static io.github.dualuse.glam.GLES20.glGetError;
+import static io.github.dualuse.glam.GLAM.GL_INVALID_ENUM;
+import static io.github.dualuse.glam.GLAM.GL_INVALID_OPERATION;
+import static io.github.dualuse.glam.GLAM.GL_INVALID_VALUE;
+import static io.github.dualuse.glam.GLAM.GL_NO_ERROR;
+import static io.github.dualuse.glam.GLAM.glGetError;
 
-import io.github.dualuse.glam.GLES32;
+import io.github.dualuse.glam.GLAM;
 
 import java.util.function.IntConsumer;
 
@@ -69,7 +69,7 @@ abstract class GLObject {
 
     protected int glGetInteger(int pname) {
         int[] params = {0}; //count on escape analysis to not let that count as heap allocation
-        GLES32.glGetIntegerv(pname,params,0);
+        GLAM.glGetIntegerv(pname,params,0);
         return params[0];
     }
 

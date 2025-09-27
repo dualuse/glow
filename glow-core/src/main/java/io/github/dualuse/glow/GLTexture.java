@@ -1,21 +1,21 @@
 package io.github.dualuse.glow;
 
-import static io.github.dualuse.glam.GLES20.GL_TEXTURE_2D;
-import static io.github.dualuse.glam.GLES20.GL_TEXTURE_BINDING_2D;
-import static io.github.dualuse.glam.GLES20.GL_TEXTURE_CUBE_MAP;
-import static io.github.dualuse.glam.GLES20.GL_UNPACK_ALIGNMENT;
-import static io.github.dualuse.glam.GLES20.glBindTexture;
-import static io.github.dualuse.glam.GLES20.glDeleteTextures;
-import static io.github.dualuse.glam.GLES20.glGenTextures;
-import static io.github.dualuse.glam.GLES20.glGenerateMipmap;
-import static io.github.dualuse.glam.GLES20.glPixelStorei;
-import static io.github.dualuse.glam.GLES20.glTexImage2D;
-import static io.github.dualuse.glam.GLES20.glTexParameteri;
-import static io.github.dualuse.glam.GLES20.glTexSubImage2D;
-import static io.github.dualuse.glam.GLES30.GL_TEXTURE_2D_ARRAY;
-import static io.github.dualuse.glam.GLES30.GL_TEXTURE_3D;
-import static io.github.dualuse.glam.GLES30.GL_TEXTURE_BINDING_3D;
-import static io.github.dualuse.glam.GLES30.glTexStorage2D;
+import static io.github.dualuse.glam.GLAM.GL_TEXTURE_2D;
+import static io.github.dualuse.glam.GLAM.GL_TEXTURE_BINDING_2D;
+import static io.github.dualuse.glam.GLAM.GL_TEXTURE_CUBE_MAP;
+import static io.github.dualuse.glam.GLAM.GL_UNPACK_ALIGNMENT;
+import static io.github.dualuse.glam.GLAM.glBindTexture;
+import static io.github.dualuse.glam.GLAM.glDeleteTextures;
+import static io.github.dualuse.glam.GLAM.glGenTextures;
+import static io.github.dualuse.glam.GLAM.glGenerateMipmap;
+import static io.github.dualuse.glam.GLAM.glPixelStorei;
+import static io.github.dualuse.glam.GLAM.glTexImage2D;
+import static io.github.dualuse.glam.GLAM.glTexParameteri;
+import static io.github.dualuse.glam.GLAM.glTexSubImage2D;
+import static io.github.dualuse.glam.GLAM.GL_TEXTURE_2D_ARRAY;
+import static io.github.dualuse.glam.GLAM.GL_TEXTURE_3D;
+import static io.github.dualuse.glam.GLAM.GL_TEXTURE_BINDING_3D;
+import static io.github.dualuse.glam.GLAM.glTexStorage2D;
 import static java.lang.Math.min;
 import static java.nio.ByteBuffer.allocateDirect;
 
@@ -24,6 +24,7 @@ import java.nio.ByteOrder;
 
 import io.github.dualuse.glow.data.FlowControl;
 import io.github.dualuse.glow.data.TextureSource;
+import io.github.dualuse.glam.GLAM;
 
 public class GLTexture extends GLObject {
     private static final Monitor LOCK = new Monitor();

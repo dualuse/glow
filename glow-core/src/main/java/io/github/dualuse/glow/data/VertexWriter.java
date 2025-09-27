@@ -1,7 +1,7 @@
 package io.github.dualuse.glow.data;
 
-import static io.github.dualuse.glam.GLES32.GL_FLOAT;
-import static io.github.dualuse.glam.GLES32.GL_UNSIGNED_BYTE;
+import static io.github.dualuse.glam.GLAM.GL_FLOAT;
+import static io.github.dualuse.glam.GLAM.GL_UNSIGNED_BYTE;
 
 import java.nio.ByteBuffer;
 import java.nio.FloatBuffer;

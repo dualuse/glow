@@ -1,7 +1,7 @@
 package io.github.dualuse.glow.data;
 
-import static android.opengl.GLES20.GL_RGBA;
-import static android.opengl.GLES20.GL_UNSIGNED_BYTE;
+import static io.github.dualuse.glam.GLAM.GL_RGBA;
+import static io.github.dualuse.glam.GLAM.GL_UNSIGNED_BYTE;
 
 import java.nio.ByteBuffer;
 

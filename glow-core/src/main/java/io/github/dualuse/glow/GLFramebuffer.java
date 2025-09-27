@@ -1,20 +1,20 @@
 package io.github.dualuse.glow;
 
-import static io.github.dualuse.glam.GLES20.GL_FRAMEBUFFER;
-import static io.github.dualuse.glam.GLES20.GL_FRAMEBUFFER_BINDING;
-import static io.github.dualuse.glam.GLES20.GL_FRAMEBUFFER_COMPLETE;
-import static io.github.dualuse.glam.GLES20.GL_FRAMEBUFFER_INCOMPLETE_ATTACHMENT;
-import static io.github.dualuse.glam.GLES20.GL_FRAMEBUFFER_INCOMPLETE_MISSING_ATTACHMENT;
-import static io.github.dualuse.glam.GLES20.GL_FRAMEBUFFER_UNSUPPORTED;
-import static io.github.dualuse.glam.GLES20.GL_RENDERBUFFER;
-import static io.github.dualuse.glam.GLES20.glBindFramebuffer;
-import static io.github.dualuse.glam.GLES20.glCheckFramebufferStatus;
-import static io.github.dualuse.glam.GLES20.glDeleteFramebuffers;
-import static io.github.dualuse.glam.GLES20.glFramebufferRenderbuffer;
-import static io.github.dualuse.glam.GLES20.glFramebufferTexture2D;
-import static io.github.dualuse.glam.GLES20.glGenFramebuffers;
-import static io.github.dualuse.glam.GLES30.GL_FRAMEBUFFER_INCOMPLETE_MULTISAMPLE;
-import static io.github.dualuse.glam.GLES32.GL_FRAMEBUFFER_INCOMPLETE_LAYER_TARGETS;
+import static io.github.dualuse.glam.GLAM.GL_FRAMEBUFFER;
+import static io.github.dualuse.glam.GLAM.GL_FRAMEBUFFER_BINDING;
+import static io.github.dualuse.glam.GLAM.GL_FRAMEBUFFER_COMPLETE;
+import static io.github.dualuse.glam.GLAM.GL_FRAMEBUFFER_INCOMPLETE_ATTACHMENT;
+import static io.github.dualuse.glam.GLAM.GL_FRAMEBUFFER_INCOMPLETE_MISSING_ATTACHMENT;
+import static io.github.dualuse.glam.GLAM.GL_FRAMEBUFFER_UNSUPPORTED;
+import static io.github.dualuse.glam.GLAM.GL_RENDERBUFFER;
+import static io.github.dualuse.glam.GLAM.glBindFramebuffer;
+import static io.github.dualuse.glam.GLAM.glCheckFramebufferStatus;
+import static io.github.dualuse.glam.GLAM.glDeleteFramebuffers;
+import static io.github.dualuse.glam.GLAM.glFramebufferRenderbuffer;
+import static io.github.dualuse.glam.GLAM.glFramebufferTexture2D;
+import static io.github.dualuse.glam.GLAM.glGenFramebuffers;
+import static io.github.dualuse.glam.GLAM.GL_FRAMEBUFFER_INCOMPLETE_MULTISAMPLE;
+import static io.github.dualuse.glam.GLAM.GL_FRAMEBUFFER_INCOMPLETE_LAYER_TARGETS;
 
 public class GLFramebuffer extends GLObject {
 	public GLFramebuffer() { }
