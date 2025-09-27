@@ -1,12 +1,12 @@
 package io.github.dualuse.glow;
 
-import static android.opengl.GLES20.GL_INVALID_ENUM;
-import static android.opengl.GLES20.GL_INVALID_OPERATION;
-import static android.opengl.GLES20.GL_INVALID_VALUE;
-import static android.opengl.GLES20.GL_NO_ERROR;
-import static android.opengl.GLES20.glGetError;
+import static io.github.dualuse.glam.GLES20.GL_INVALID_ENUM;
+import static io.github.dualuse.glam.GLES20.GL_INVALID_OPERATION;
+import static io.github.dualuse.glam.GLES20.GL_INVALID_VALUE;
+import static io.github.dualuse.glam.GLES20.GL_NO_ERROR;
+import static io.github.dualuse.glam.GLES20.glGetError;
 
-import android.opengl.GLES32;
+import io.github.dualuse.glam.GLES32;
 
 import java.util.function.IntConsumer;
 

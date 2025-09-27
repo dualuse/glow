@@ -30,6 +30,8 @@ android {
 
 dependencies {
 
+    compileOnly(project(":glam-dummy"))
+
     implementation(libs.appcompat)
     implementation(libs.material)
     testImplementation(libs.junit)

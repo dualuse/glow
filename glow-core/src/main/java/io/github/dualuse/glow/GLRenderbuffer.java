@@ -1,11 +1,11 @@
 package io.github.dualuse.glow;
 
-import static android.opengl.GLES20.GL_RENDERBUFFER_BINDING;
-import static android.opengl.GLES20.glBindRenderbuffer;
-import static android.opengl.GLES20.glDeleteRenderbuffers;
-import static android.opengl.GLES20.glGenRenderbuffers;
-import static android.opengl.GLES20.glRenderbufferStorage;
-import static android.opengl.GLES30.glRenderbufferStorageMultisample;
+import static io.github.dualuse.glam.GLES20.GL_RENDERBUFFER_BINDING;
+import static io.github.dualuse.glam.GLES20.glBindRenderbuffer;
+import static io.github.dualuse.glam.GLES20.glDeleteRenderbuffers;
+import static io.github.dualuse.glam.GLES20.glGenRenderbuffers;
+import static io.github.dualuse.glam.GLES20.glRenderbufferStorage;
+import static io.github.dualuse.glam.GLES30.glRenderbufferStorageMultisample;
 
 
 public class GLRenderbuffer extends GLObject {

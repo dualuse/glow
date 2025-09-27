@@ -1,16 +1,16 @@
 package io.github.dualuse.glow;
 
-import static android.opengl.GLES20.GL_UNSIGNED_BYTE;
-import static android.opengl.GLES20.glDisableVertexAttribArray;
-import static android.opengl.GLES20.glDrawArrays;
-import static android.opengl.GLES20.glEnableVertexAttribArray;
-import static android.opengl.GLES20.glVertexAttribPointer;
-import static android.opengl.GLES32.GL_BYTE;
-import static android.opengl.GLES32.GL_FLOAT;
-import static android.opengl.GLES32.GL_INT;
-import static android.opengl.GLES32.GL_SHORT;
-import static android.opengl.GLES32.GL_UNSIGNED_INT;
-import static android.opengl.GLES32.GL_UNSIGNED_SHORT;
+import static io.github.dualuse.glam.GLES20.GL_UNSIGNED_BYTE;
+import static io.github.dualuse.glam.GLES20.glDisableVertexAttribArray;
+import static io.github.dualuse.glam.GLES20.glDrawArrays;
+import static io.github.dualuse.glam.GLES20.glEnableVertexAttribArray;
+import static io.github.dualuse.glam.GLES20.glVertexAttribPointer;
+import static io.github.dualuse.glam.GLES32.GL_BYTE;
+import static io.github.dualuse.glam.GLES32.GL_FLOAT;
+import static io.github.dualuse.glam.GLES32.GL_INT;
+import static io.github.dualuse.glam.GLES32.GL_SHORT;
+import static io.github.dualuse.glam.GLES32.GL_UNSIGNED_INT;
+import static io.github.dualuse.glam.GLES32.GL_UNSIGNED_SHORT;
 import static java.nio.ByteBuffer.allocateDirect;
 import static java.nio.ByteOrder.nativeOrder;
 
