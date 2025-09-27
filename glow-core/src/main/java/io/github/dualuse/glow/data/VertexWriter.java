@@ -3,44 +3,57 @@ package io.github.dualuse.glow.data;
 import static android.opengl.GLES32.GL_FLOAT;
 import static android.opengl.GLES32.GL_UNSIGNED_BYTE;
 
-import java.io.Closeable;
 import java.nio.ByteBuffer;
+import java.nio.FloatBuffer;
 
 import io.github.dualuse.glow.GLAttrib;
 
-// VertexDataWriter trait to encapsulate-away inner organs of VertexData from external accessors
-public abstract class VertexWriter implements Closeable {
-    public abstract ByteBuffer buffer(GLAttrib loc, int type, boolean normalized, int dim, int len);
-    protected abstract VertexData apply(int bytes);
-    protected VertexData apply() { return apply(0); }
+// VertexWriter trait to encapsulate-away vertex data specification from external accessors
+public interface VertexWriter {
+    public ByteBuffer buffer(GLAttrib loc, int type, boolean normalized, int dim, int count);
 
-    private ByteBuffer floats(GLAttrib loc, int dim, int len) { return buffer(loc,GL_FLOAT,NO,dim,len); }
-    private ByteBuffer ubytes(GLAttrib loc, int dim, int len) { return buffer(loc,GL_UNSIGNED_BYTE,YES,dim,len); }
+    private ByteBuffer bufferub(GLAttrib loc, int dim, int count) { return buffer(loc,GL_UNSIGNED_BYTE,YES,dim,count); }
+    private ByteBuffer bufferf(GLAttrib loc, int dim, int count) { return buffer(loc,GL_FLOAT,NO,dim,count); }
+    private void bufferfv(GLAttrib loc, int dim, float[] values) {
+        assert values.length % dim == 0;
+        ByteBuffer b = bufferf(loc,dim,values.length/dim);
+        b.position(b.position()+values.length*Float.BYTES);
+        b.asFloatBuffer().put(values);
+    }
 
-    // ... add more typed attrib specifying functions here
-    // see https://www.khronos.org/registry/OpenGL-Refpages/gl4/html/glVertexAttrib.xhtml
-    
-    public VertexData attrib4f(GLAttrib loc, float x, float y, float z, float w) { floats(loc,4,1).putFloat(x).putFloat(y).putFloat(z).putFloat(w); return apply(); };
-    public VertexData attrib3f(GLAttrib loc, float x, float y, float z) { floats(loc,3,1).putFloat(x).putFloat(y).putFloat(z); return apply(); };
-    public VertexData attrib2f(GLAttrib loc, float x, float y) { floats(loc,2,1).putFloat(x).putFloat(y); return apply(); };
-    public VertexData attrib1f(GLAttrib loc, float x)  { floats(loc,1,1).putFloat(x); return apply(); };
+    // todo add more typed attrib specifying functions here, see https://www.khronos.org/registry/OpenGL-Refpages/gl4/html/glVertexAttrib.xhtml
+    ///////// FLOATS
 
-    public VertexData attrib4fv(GLAttrib loc, float... v) { floats(loc,4,v.length/4).asFloatBuffer().put(v); return apply(v.length*Float.BYTES); }
-    public VertexData attrib3fv(GLAttrib loc, float... v) { floats(loc,3,v.length/3).asFloatBuffer().put(v); return apply(v.length*Float.BYTES); }
-    public VertexData attrib2fv(GLAttrib loc, float... v) { floats(loc,2,v.length/2).asFloatBuffer().put(v); return apply(v.length*Float.BYTES); }
-    public VertexData attrib1fv(GLAttrib loc, float... v) { floats(loc,1,v.length).asFloatBuffer().put(v); return apply(v.length*Float.BYTES); }
+    //convenience methods for doubles
+    default VertexWriter attrib4f(GLAttrib loc, double x, double y, double z, double w) { bufferf(loc,4,1).putFloat((float)x).putFloat((float)y).putFloat((float)z).putFloat((float)w); return this; };
+    default VertexWriter attrib3f(GLAttrib loc, double x, double y, double z) { bufferf(loc,3,1).putFloat((float)x).putFloat((float)y).putFloat((float)z); return this; };
+    default VertexWriter attrib2f(GLAttrib loc, double x, double y) { bufferf(loc,2,1).putFloat((float)x).putFloat((float)y); return this; };
+    default VertexWriter attrib1f(GLAttrib loc, double x)  { bufferf(loc,1,1).putFloat((float)x); return this; };
 
+    //single element methods
+    default VertexWriter attrib4f(GLAttrib loc, float x, float y, float z, float w) { bufferf(loc,4,1).putFloat(x).putFloat(y).putFloat(z).putFloat(w); return this; };
+    default VertexWriter attrib3f(GLAttrib loc, float x, float y, float z) { bufferf(loc,3,1).putFloat(x).putFloat(y).putFloat(z); return this; };
+    default VertexWriter attrib2f(GLAttrib loc, float x, float y) { bufferf(loc,2,1).putFloat(x).putFloat(y); return this; };
+    default VertexWriter attrib1f(GLAttrib loc, float x)  { bufferf(loc,1,1).putFloat(x); return this; };
 
-    public VertexData attrib4ub(GLAttrib loc, int x, int y, int z, int w) { ubytes(loc,4,1).put((byte)x).put((byte)y).put((byte)z).put((byte)w); return apply(); }
-    public VertexData attrib3ub(GLAttrib loc, int x, int y, int z) { ubytes(loc,3,1).put((byte)x).put((byte)y).put((byte)z); return apply(); }
-    public VertexData attrib2ub(GLAttrib loc, int x, int y) { ubytes(loc,2,1).put((byte)x).put((byte)y); return apply(); }
-    public VertexData attrib1ub(GLAttrib loc, int x) { ubytes(loc,1,1).put((byte)x); return apply(); }
+    //varargs/array elements methods
+    default VertexWriter attrib4fv(GLAttrib loc, float... v) { bufferfv(loc,4,v); return this; }
+    default VertexWriter attrib3fv(GLAttrib loc, float... v) { bufferfv(loc,3,v); return this; }
+    default VertexWriter attrib2fv(GLAttrib loc, float... v) { bufferfv(loc,2,v); return this; }
+    default VertexWriter attrib1fv(GLAttrib loc, float... v) { bufferfv(loc,1,v); return this; }
 
-    public VertexData attrib4ubv(GLAttrib loc, byte... v) { ubytes(loc,4,v.length/4).put(v); return apply(); }
-    public VertexData attrib3ubv(GLAttrib loc, byte... v) { ubytes(loc,3,v.length/3).put(v); return apply(); }
-    public VertexData attrib2ubv(GLAttrib loc, byte... v) { ubytes(loc,2,v.length/2).put(v); return apply(); }
-    public VertexData attrib1ubv(GLAttrib loc, byte... v) { ubytes(loc,1,v.length).put(v); return apply(); }
+    ///////// UNSIGNED BYTES
+    //single element methods
+    default VertexWriter attrib4ub(GLAttrib loc, int x, int y, int z, int w) { bufferub(loc,4,1).put((byte)x).put((byte)y).put((byte)z).put((byte)w); return this; }
+    default VertexWriter attrib3ub(GLAttrib loc, int x, int y, int z) { bufferub(loc,3,1).put((byte)x).put((byte)y).put((byte)z); return this; }
+    default VertexWriter attrib2ub(GLAttrib loc, int x, int y) { bufferub(loc,2,1).put((byte)x).put((byte)y); return this; }
+    default VertexWriter attrib1ub(GLAttrib loc, int x) { bufferub(loc,1,1).put((byte)x); return this; }
 
+    //varargs/array elements methods
+    default VertexWriter attrib4ubv(GLAttrib loc, byte... v) { bufferub(loc,4,v.length/4).put(v); return this; }
+    default VertexWriter attrib3ubv(GLAttrib loc, byte... v) { bufferub(loc,3,v.length/3).put(v); return this; }
+    default VertexWriter attrib2ubv(GLAttrib loc, byte... v) { bufferub(loc,2,v.length/2).put(v); return this; }
+    default VertexWriter attrib1ubv(GLAttrib loc, byte... v) { bufferub(loc,1,v.length).put(v); return this; }
 
     final static boolean NO = false, YES = true;
 }

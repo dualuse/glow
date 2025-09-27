@@ -1,4 +1,4 @@
-package io.github.dualuse.glow.data;
+package io.github.dualuse.glow;
 
 import static android.opengl.GLES20.GL_UNSIGNED_BYTE;
 import static android.opengl.GLES20.glDisableVertexAttribArray;
@@ -17,12 +17,12 @@ import static java.nio.ByteOrder.nativeOrder;
 import java.nio.ByteBuffer;
 import java.util.function.Supplier;
 
-import io.github.dualuse.glow.GLAttrib;
+import io.github.dualuse.glow.data.VertexWriter;
 
 /**
  * Helper class that handles writes to internally managed ByteBuffer conveniently
  *
- * OpenGL ES-based rendering uses raw vertex data written to native memory along with
+ * OpenGL-based rendering uses raw vertex data written to native memory along with
  * memory layout information according to shader program-dependent vertex attribute locations.
  * <p/>
  * This tedious and requires a lot of boiler plate code.<br/>
@@ -43,12 +43,12 @@ import io.github.dualuse.glow.GLAttrib;
  *   glDrawArray(GL_TRIANGLES,0,n);
  * </code>
  *
- * Instead VertexArray accepts typed vertex attribute data and internally records all
+ * Instead, VertexArray accepts typed vertex attribute data and internally records all
  * vertex data in one automatically reallocated ByteBuffer, as well as all type and layout
  * information needed to directly call glDrawArray: <br/>
  *
  * <code>
- *   VertexData a = new VertexData(GL_TRIANGLES)
+ *   GLVertexArray a = new GLVertexArray(GL_TRIANGLES)
  *       .attrib3f(positionLoc, x0, y0, z0).attrib2f(texCoordLoc, u0, v0)...
  *       .attrib3f(positionLoc, x1, y1, z1).attrib2f(texCoordLoc, v1, v1)...
  *   //...
@@ -56,15 +56,15 @@ import io.github.dualuse.glow.GLAttrib;
  * </code>
  *
  **/
-public class VertexData extends VertexWriter {
+public class GLVertexArray implements VertexWriter {
     static final int MAX_ATTRIBS = 32, GROWTH_FACTOR = 2, INITIAL = 16*4, INVALID_MODE = -1;
     static ByteBuffer malloc(int size) { return allocateDirect(size).order(nativeOrder()); }
     static<T> T[] fill(T[] t, Supplier<T> s) { for (int i = 0; i<t.length; i++) t[i]=s.get(); return t; }
 
     ////////////////////////////////////////////////////////////////////////////////////////////////
 
-    public VertexData() { this.mode = INVALID_MODE; } //TODO also allow VertexData without initialized mode
-    public VertexData(int mode) { this.mode = mode; } //TODO also allow VertexData without initialized mode
+    public GLVertexArray() { this.mode = INVALID_MODE; } //TODO also allow VertexData without initialized mode
+    public GLVertexArray(int mode) { this.mode = mode; } //TODO also allow VertexData without initialized mode
 
     /*******/
     private ByteBuffer buffer = malloc(INITIAL); // the ByteBuffer written to
@@ -74,7 +74,7 @@ public class VertexData extends VertexWriter {
 
     private int mode;
 
-    /** Prepares the VertexData to write a specified attribute type to it and returns the buffer to write to*/
+    /** Prepares the VertexArray to write a specified attribute type to it and returns the buffer to write to*/
     public ByteBuffer buffer(GLAttrib loc, int type, boolean normalized, int dim, int count) {
         // re-allocate if necessary
         final int size = dim * sizeOf(type), position = buffer.position(), required = position + size * count;
@@ -85,7 +85,7 @@ public class VertexData extends VertexWriter {
         int index = 0;
         for (index=0; attributes[index].attribute != loc; index++)
             if (attributes[index].attribute == null) //if reaching uninitialized
-                attributes[index--].attribute = loc; //initiatlize it and make sure the loop condition finds it
+                attributes[index--].attribute = loc; //initialize it and make sure the loop condition finds it
 
         //memorize attribute memory layout
         final AttribLayout layout = attributes[index];
@@ -107,15 +107,9 @@ public class VertexData extends VertexWriter {
         return buffer;
     }
 
-    /** apply a specified amount of data present in the buffer to be VertexData */
-    protected VertexData apply(int bytes) {
-        buffer.position(buffer.position()+bytes );
-        return this;
-    }
-
     /** clears the contents and starts a new vertex data recording with a specified primitive mode in mind */
-    public VertexData begin(int mode) { return reset(mode); }
-    public VertexData begin() { return reset(mode); }
+    public GLVertexArray begin(int mode) { return reset(mode); }
+    public GLVertexArray begin() { return reset(mode); }
 
     /** ends a vertex data recording and immediately issues a draw call if a primitive mode has been configured */
     public void end() { close(); if (mode>=0) drawArrays(mode,0,count()); }
@@ -123,8 +117,8 @@ public class VertexData extends VertexWriter {
     public void close() { }
 
     /** clears the VertexData's underlying ByteBuffer as well as all attribute layout information */
-    public VertexData reset() { return reset(mode); };
-    public VertexData reset(int mode) {
+    public GLVertexArray reset() { return reset(mode); };
+    public GLVertexArray reset(int mode) {
         buffer.clear();
         this.mode = mode;
         for (AttribLayout a: attributes) // revert all to initial values, loc = -1
@@ -137,7 +131,7 @@ public class VertexData extends VertexWriter {
     public int count() {
         int count = attributes[0].count;
         for (int i = 1; attributes[i].attribute != null; i++)
-            count = count<attributes[i].count?count:attributes[i].count;
+            count = Math.min(count, attributes[i].count);
 
         return count;
     }
@@ -148,12 +142,12 @@ public class VertexData extends VertexWriter {
     //////////////////// DRAWING ///////////////////////////////////////////////////////////////////
 
 
-    public VertexData drawArrays() { return drawArrays(mode,0,count()); }
-    public VertexData drawArrays(int mode) { return drawArrays(this.mode=mode,0,count()); }
+    public GLVertexArray drawArrays() { return drawArrays(mode,0,count()); }
+    public GLVertexArray drawArrays(int mode) { return drawArrays(this.mode=mode,0,count()); }
 
 
     /** Invokes glDrawArrays using the ByteBuffer's data and the stored vertex attribute layout */
-    public VertexData drawArrays(int mode, int first, int count) {
+    public GLVertexArray drawArrays(int mode, int first, int count) {
         if (count>count()) throw new ArrayIndexOutOfBoundsException(count);
 
         int last = buffer.position();
@@ -181,7 +175,7 @@ public class VertexData extends VertexWriter {
 
 
     public String toString() {
-        StringBuilder sb = new StringBuilder("VertexData{");
+        StringBuilder sb = new StringBuilder("VertexArray{");
 
         for (int i = 0; attributes[i].attribute !=null; i++) {
             AttribLayout layout = attributes[i];
