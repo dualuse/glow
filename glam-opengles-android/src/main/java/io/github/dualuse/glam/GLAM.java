@@ -15,7 +15,7 @@ public final class GLAM {
     public static final int GL_SHORT = android.opengl.GLES20.GL_SHORT;
     public static final int GL_UNSIGNED_SHORT = android.opengl.GLES20.GL_UNSIGNED_SHORT;
     public static final int GL_INT = android.opengl.GLES20.GL_INT;
-    public static final int GL_UNSIGNED_INT = 0x1405; // not defined in GLES20; keep constant value for compatibility
+    public static final int GL_UNSIGNED_INT = android.opengl.GLES30.GL_UNSIGNED_INT;
     public static final int GL_FLOAT = android.opengl.GLES20.GL_FLOAT;
 
     public static final int GL_INVALID_ENUM = android.opengl.GLES20.GL_INVALID_ENUM;
@@ -24,7 +24,7 @@ public final class GLAM {
 
     public static final int GL_TEXTURE_2D = android.opengl.GLES20.GL_TEXTURE_2D;
     public static final int GL_TEXTURE_CUBE_MAP = android.opengl.GLES20.GL_TEXTURE_CUBE_MAP;
-    public static final int GL_TEXTURE_BINDING_2D = 0x8069; // GLES20 lacks a binding query constant; value for compatibility
+    public static final int GL_TEXTURE_BINDING_2D = android.opengl.GLES11.GL_TEXTURE_BINDING_2D;
     public static final int GL_UNPACK_ALIGNMENT = android.opengl.GLES20.GL_UNPACK_ALIGNMENT;
 
     // Common texture formats used by glow-core
@@ -39,16 +39,16 @@ public final class GLAM {
     public static final int GL_FRAMEBUFFER_INCOMPLETE_ATTACHMENT = android.opengl.GLES20.GL_FRAMEBUFFER_INCOMPLETE_ATTACHMENT;
     public static final int GL_FRAMEBUFFER_INCOMPLETE_MISSING_ATTACHMENT = android.opengl.GLES20.GL_FRAMEBUFFER_INCOMPLETE_MISSING_ATTACHMENT;
     public static final int GL_FRAMEBUFFER_UNSUPPORTED = android.opengl.GLES20.GL_FRAMEBUFFER_UNSUPPORTED;
-    public static final int GL_FRAMEBUFFER_INCOMPLETE_MULTISAMPLE = 0x8D56; // GLES30 defines this
-    public static final int GL_FRAMEBUFFER_INCOMPLETE_LAYER_TARGETS = 0x8DA8; // ES 3.2 value
+    public static final int GL_FRAMEBUFFER_INCOMPLETE_MULTISAMPLE = android.opengl.GLES30.GL_FRAMEBUFFER_INCOMPLETE_MULTISAMPLE;
+    public static final int GL_FRAMEBUFFER_INCOMPLETE_LAYER_TARGETS = android.opengl.GLES32.GL_FRAMEBUFFER_INCOMPLETE_LAYER_TARGETS;
 
     public static final int GL_COMPILE_STATUS = android.opengl.GLES20.GL_COMPILE_STATUS;
     public static final int GL_LINK_STATUS = android.opengl.GLES20.GL_LINK_STATUS;
 
     // ES 3.0 texture targets/bindings
-    public static final int GL_TEXTURE_2D_ARRAY = 0x8C1A; // not part of GLES20 constants
-    public static final int GL_TEXTURE_3D = 0x806F;
-    public static final int GL_TEXTURE_BINDING_3D = 0x806A;
+    public static final int GL_TEXTURE_2D_ARRAY = android.opengl.GLES30.GL_TEXTURE_2D_ARRAY;
+    public static final int GL_TEXTURE_3D = android.opengl.GLES30.GL_TEXTURE_3D;
+    public static final int GL_TEXTURE_BINDING_3D = android.opengl.GLES30.GL_TEXTURE_BINDING_3D;
 
     // Vertex specification
     public static void glEnableVertexAttribArray(int index) { android.opengl.GLES20.glEnableVertexAttribArray(index); }
