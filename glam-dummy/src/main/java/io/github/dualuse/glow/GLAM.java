@@ -1,6 +1,7 @@
-package io.github.dualuse.glam;
+package io.github.dualuse.glow;
 
 import java.nio.Buffer;
+import io.github.dualuse.glam.DummyOperationException;
 
 /**
  * Unified Dummy/OpenGL abstraction API for all GL(ES) levels used by Glow.

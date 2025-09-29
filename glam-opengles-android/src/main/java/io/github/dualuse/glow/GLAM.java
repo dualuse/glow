@@ -1,4 +1,4 @@
-package io.github.dualuse.glam;
+package io.github.dualuse.glow;
 
 import java.nio.Buffer;
 

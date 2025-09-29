@@ -26,3 +26,5 @@ include(":glam-opengl-lwjgl")
 include(":glam-dummy")
 include(":glow-core")
 include(":glow-app")
+
+include("glow-demo")

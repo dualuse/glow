@@ -1,12 +1,12 @@
 package io.github.dualuse.glow;
 
-import static io.github.dualuse.glam.GLAM.GL_INVALID_ENUM;
-import static io.github.dualuse.glam.GLAM.GL_INVALID_OPERATION;
-import static io.github.dualuse.glam.GLAM.GL_INVALID_VALUE;
-import static io.github.dualuse.glam.GLAM.GL_NO_ERROR;
-import static io.github.dualuse.glam.GLAM.glGetError;
+import static io.github.dualuse.glow.GLAM.GL_INVALID_ENUM;
+import static io.github.dualuse.glow.GLAM.GL_INVALID_OPERATION;
+import static io.github.dualuse.glow.GLAM.GL_INVALID_VALUE;
+import static io.github.dualuse.glow.GLAM.GL_NO_ERROR;
+import static io.github.dualuse.glow.GLAM.glGetError;
 
-import io.github.dualuse.glam.GLAM;
+import io.github.dualuse.glow.GLAM;
 
 import java.util.function.IntConsumer;
 

@@ -1,11 +1,11 @@
 package io.github.dualuse.glow;
 
-import static io.github.dualuse.glam.GLAM.GL_RENDERBUFFER_BINDING;
-import static io.github.dualuse.glam.GLAM.glBindRenderbuffer;
-import static io.github.dualuse.glam.GLAM.glDeleteRenderbuffers;
-import static io.github.dualuse.glam.GLAM.glGenRenderbuffers;
-import static io.github.dualuse.glam.GLAM.glRenderbufferStorage;
-import static io.github.dualuse.glam.GLAM.glRenderbufferStorageMultisample;
+import static io.github.dualuse.glow.GLAM.GL_RENDERBUFFER_BINDING;
+import static io.github.dualuse.glow.GLAM.glBindRenderbuffer;
+import static io.github.dualuse.glow.GLAM.glDeleteRenderbuffers;
+import static io.github.dualuse.glow.GLAM.glGenRenderbuffers;
+import static io.github.dualuse.glow.GLAM.glRenderbufferStorage;
+import static io.github.dualuse.glow.GLAM.glRenderbufferStorageMultisample;
 
 
 public class GLRenderbuffer extends GLObject {

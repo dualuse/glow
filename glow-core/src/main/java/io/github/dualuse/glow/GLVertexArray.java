@@ -1,16 +1,16 @@
 package io.github.dualuse.glow;
 
-import static io.github.dualuse.glam.GLAM.GL_UNSIGNED_BYTE;
-import static io.github.dualuse.glam.GLAM.glDisableVertexAttribArray;
-import static io.github.dualuse.glam.GLAM.glDrawArrays;
-import static io.github.dualuse.glam.GLAM.glEnableVertexAttribArray;
-import static io.github.dualuse.glam.GLAM.glVertexAttribPointer;
-import static io.github.dualuse.glam.GLAM.GL_BYTE;
-import static io.github.dualuse.glam.GLAM.GL_FLOAT;
-import static io.github.dualuse.glam.GLAM.GL_INT;
-import static io.github.dualuse.glam.GLAM.GL_SHORT;
-import static io.github.dualuse.glam.GLAM.GL_UNSIGNED_INT;
-import static io.github.dualuse.glam.GLAM.GL_UNSIGNED_SHORT;
+import static io.github.dualuse.glow.GLAM.GL_UNSIGNED_BYTE;
+import static io.github.dualuse.glow.GLAM.glDisableVertexAttribArray;
+import static io.github.dualuse.glow.GLAM.glDrawArrays;
+import static io.github.dualuse.glow.GLAM.glEnableVertexAttribArray;
+import static io.github.dualuse.glow.GLAM.glVertexAttribPointer;
+import static io.github.dualuse.glow.GLAM.GL_BYTE;
+import static io.github.dualuse.glow.GLAM.GL_FLOAT;
+import static io.github.dualuse.glow.GLAM.GL_INT;
+import static io.github.dualuse.glow.GLAM.GL_SHORT;
+import static io.github.dualuse.glow.GLAM.GL_UNSIGNED_INT;
+import static io.github.dualuse.glow.GLAM.GL_UNSIGNED_SHORT;
 import static java.nio.ByteBuffer.allocateDirect;
 import static java.nio.ByteOrder.nativeOrder;
 

@@ -6,12 +6,22 @@ espressoCore = "3.7.0"
 appcompat = "1.6.1"
 material = "1.13.0"
 
+lwjgl = "3.3.6"
+lwjgl3-awt = "0.1.8"
+
 [libraries]
 junit = { group = "junit", name = "junit", version.ref = "junit" }
 ext-junit = { group = "androidx.test.ext", name = "junit", version.ref = "junitVersion" }
 espresso-core = { group = "androidx.test.espresso", name = "espresso-core", version.ref = "espressoCore" }
 appcompat = { group = "androidx.appcompat", name = "appcompat", version.ref = "appcompat" }
 material = { group = "com.google.android.material", name = "material", version.ref = "material" }
+
+lwjgl = { group = "org.lwjgl", name = "lwjgl", version.ref = "lwjgl" }
+lwjgl-bom = { group = "org.lwjgl", name = "lwjgl-bom", version.ref = "lwjgl" }
+lwjgl-opengl = { group = "org.lwjgl", name = "lwjgl-opengl", version.ref = "lwjgl" }
+lwjgl-jawt = { group = "org.lwjgl", name = "lwjgl-jawt", version.ref = "lwjgl" }
+lwjglx-lwjgl3-awt = { group = "org.lwjglx", name = "lwjgl3-awt", version.ref = "lwjgl3-awt" }
+
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }
