@@ -19,12 +19,20 @@ dependencies {
     implementation(project(":glam-opengl-lwjgl"))
 
     implementation(platform(libs.lwjgl.bom))
+
     implementation(libs.lwjgl)
-    implementation(libs.lwjgl.opengl)
     implementation(libs.lwjgl.jawt)
-    implementation (variantOf(libs.lwjgl) { classifier(lwjglNatives)})
+    implementation(libs.lwjgl.opengl)
+    implementation(libs.lwjgl.glfw)
+
+    implementation(variantOf(libs.lwjgl.glfw) { classifier(lwjglNatives)})
     implementation (variantOf(libs.lwjgl.opengl) { classifier(lwjglNatives)})
-    implementation(libs.lwjglx.lwjgl3.awt)
+    implementation (variantOf(libs.lwjgl) { classifier(lwjglNatives)})
+
+    implementation (libs.lwjglx.lwjgl3.awt) { exclude(group = "org.lwjgl") }
+
+//    implementation("org.eclipse.platform:org.eclipse.swt.cocoa.macosx.aarch64:3.131.0")
+
 
     testImplementation(platform("org.junit:junit-bom:5.10.0"))
     testImplementation("org.junit.jupiter:junit-jupiter")
