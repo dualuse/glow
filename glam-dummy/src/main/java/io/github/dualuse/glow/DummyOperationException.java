@@ -1,4 +1,4 @@
-package io.github.dualuse.glam;
+package io.github.dualuse.glow;
 
 /**
  * Thrown by glam-dummy bindings when a method without a runtime provider is called.

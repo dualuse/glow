@@ -1,5 +1,8 @@
 package io.github.dualuse.glow.data;
 
+import io.github.dualuse.glow.model.ComponentType;
+import io.github.dualuse.glow.model.PixelType;
+
 import java.nio.ByteBuffer;
 
 public interface TextureSource {
@@ -7,11 +10,11 @@ public interface TextureSource {
 	
 	int getTextureWidth();
 	int getTextureHeight();
-	int getBitsPerPixel();
+	int getPixelStride();
+    int getScanlineStride();
 
-
-	int getFormat(); //XXX enum!!!
-	int getType(); //enum!!
+	PixelType getFormat(); //XXX enum!!!
+	ComponentType getType(); //enum!!
 	
 	//////////////////////////////////////////////
 	
@@ -26,9 +29,11 @@ public interface TextureSource {
 
 			public int getTextureWidth() { return cropWidth; }
 			public int getTextureHeight() { return cropHeight; }
-			public int getBitsPerPixel() { return src.getBitsPerPixel(); }
-			public int getFormat() { return src.getFormat(); }
-			public int getType() { return src.getType(); }
+			public int getPixelStride() { return src.getPixelStride(); }
+            public int getScanlineStride() { return src.getScanlineStride(); }
+
+			public PixelType getFormat() { return src.getFormat(); }
+			public ComponentType getType() { return src.getType(); }
 		};
 	}
 }

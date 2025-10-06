@@ -1,23 +1,14 @@
 package io.github.dualuse.glow;
 
-import static io.github.dualuse.glow.GLAM.GL_UNSIGNED_BYTE;
-import static io.github.dualuse.glow.GLAM.glDisableVertexAttribArray;
-import static io.github.dualuse.glow.GLAM.glDrawArrays;
-import static io.github.dualuse.glow.GLAM.glEnableVertexAttribArray;
-import static io.github.dualuse.glow.GLAM.glVertexAttribPointer;
-import static io.github.dualuse.glow.GLAM.GL_BYTE;
-import static io.github.dualuse.glow.GLAM.GL_FLOAT;
-import static io.github.dualuse.glow.GLAM.GL_INT;
-import static io.github.dualuse.glow.GLAM.GL_SHORT;
-import static io.github.dualuse.glow.GLAM.GL_UNSIGNED_INT;
-import static io.github.dualuse.glow.GLAM.GL_UNSIGNED_SHORT;
-import static java.nio.ByteBuffer.allocateDirect;
-import static java.nio.ByteOrder.nativeOrder;
+import io.github.dualuse.glow.data.VertexWriter;
 
 import java.nio.ByteBuffer;
 import java.util.function.Supplier;
 
-import io.github.dualuse.glow.data.VertexWriter;
+import static io.github.dualuse.glow.GLMethods.*;
+import static io.github.dualuse.glow.GLConstants.*;
+import static java.nio.ByteBuffer.allocateDirect;
+import static java.nio.ByteOrder.nativeOrder;
 
 /**
  * Helper class that handles writes to internally managed ByteBuffer conveniently
@@ -121,8 +112,11 @@ public class GLVertexArray implements VertexWriter {
     public GLVertexArray reset(int mode) {
         buffer.clear();
         this.mode = mode;
-        for (AttribLayout a: attributes) // revert all to initial values, loc = -1
-            a.attribute = (a.last = a.stride = a.count = a.dim = a.type = 0)==0?null:null;
+
+        for (AttribLayout a: attributes) { // revert all to initial values, loc = -1
+            a.last = a.stride = a.count = a.dim = a.type = 0;
+            a.attribute = null;
+        }
 
         return this;
     }
@@ -135,8 +129,6 @@ public class GLVertexArray implements VertexWriter {
 
         return count;
     }
-
-
 
 
     //////////////////// DRAWING ///////////////////////////////////////////////////////////////////
@@ -170,9 +162,7 @@ public class GLVertexArray implements VertexWriter {
 
 
 
-
     //////////////////// HELPER METHODS ////////////////////////////////////////////////////////////
-
 
     public String toString() {
         StringBuilder sb = new StringBuilder("VertexArray{");

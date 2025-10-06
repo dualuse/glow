@@ -3,52 +3,8 @@ package io.github.dualuse.glow;
 import java.nio.Buffer;
 
 /** Android provider for the unified GLAM API. */
-public final class GLAM {
-    private GLAM() {}
-
-    // constants
-    public static final int GL_NO_ERROR = android.opengl.GLES20.GL_NO_ERROR;
-    public static final int GL_FALSE = android.opengl.GLES20.GL_FALSE;
-
-    public static final int GL_BYTE = android.opengl.GLES20.GL_BYTE;
-    public static final int GL_UNSIGNED_BYTE = android.opengl.GLES20.GL_UNSIGNED_BYTE;
-    public static final int GL_SHORT = android.opengl.GLES20.GL_SHORT;
-    public static final int GL_UNSIGNED_SHORT = android.opengl.GLES20.GL_UNSIGNED_SHORT;
-    public static final int GL_INT = android.opengl.GLES20.GL_INT;
-    public static final int GL_UNSIGNED_INT = android.opengl.GLES30.GL_UNSIGNED_INT;
-    public static final int GL_FLOAT = android.opengl.GLES20.GL_FLOAT;
-
-    public static final int GL_INVALID_ENUM = android.opengl.GLES20.GL_INVALID_ENUM;
-    public static final int GL_INVALID_VALUE = android.opengl.GLES20.GL_INVALID_VALUE;
-    public static final int GL_INVALID_OPERATION = android.opengl.GLES20.GL_INVALID_OPERATION;
-
-    public static final int GL_TEXTURE_2D = android.opengl.GLES20.GL_TEXTURE_2D;
-    public static final int GL_TEXTURE_CUBE_MAP = android.opengl.GLES20.GL_TEXTURE_CUBE_MAP;
-    public static final int GL_TEXTURE_BINDING_2D = android.opengl.GLES11.GL_TEXTURE_BINDING_2D;
-    public static final int GL_UNPACK_ALIGNMENT = android.opengl.GLES20.GL_UNPACK_ALIGNMENT;
-
-    // Common texture formats used by glow-core
-    public static final int GL_RGBA = android.opengl.GLES20.GL_RGBA;
-
-    public static final int GL_RENDERBUFFER = android.opengl.GLES20.GL_RENDERBUFFER;
-    public static final int GL_RENDERBUFFER_BINDING = android.opengl.GLES20.GL_RENDERBUFFER_BINDING;
-
-    public static final int GL_FRAMEBUFFER = android.opengl.GLES20.GL_FRAMEBUFFER;
-    public static final int GL_FRAMEBUFFER_BINDING = android.opengl.GLES20.GL_FRAMEBUFFER_BINDING;
-    public static final int GL_FRAMEBUFFER_COMPLETE = android.opengl.GLES20.GL_FRAMEBUFFER_COMPLETE;
-    public static final int GL_FRAMEBUFFER_INCOMPLETE_ATTACHMENT = android.opengl.GLES20.GL_FRAMEBUFFER_INCOMPLETE_ATTACHMENT;
-    public static final int GL_FRAMEBUFFER_INCOMPLETE_MISSING_ATTACHMENT = android.opengl.GLES20.GL_FRAMEBUFFER_INCOMPLETE_MISSING_ATTACHMENT;
-    public static final int GL_FRAMEBUFFER_UNSUPPORTED = android.opengl.GLES20.GL_FRAMEBUFFER_UNSUPPORTED;
-    public static final int GL_FRAMEBUFFER_INCOMPLETE_MULTISAMPLE = android.opengl.GLES30.GL_FRAMEBUFFER_INCOMPLETE_MULTISAMPLE;
-    public static final int GL_FRAMEBUFFER_INCOMPLETE_LAYER_TARGETS = android.opengl.GLES32.GL_FRAMEBUFFER_INCOMPLETE_LAYER_TARGETS;
-
-    public static final int GL_COMPILE_STATUS = android.opengl.GLES20.GL_COMPILE_STATUS;
-    public static final int GL_LINK_STATUS = android.opengl.GLES20.GL_LINK_STATUS;
-
-    // ES 3.0 texture targets/bindings
-    public static final int GL_TEXTURE_2D_ARRAY = android.opengl.GLES30.GL_TEXTURE_2D_ARRAY;
-    public static final int GL_TEXTURE_3D = android.opengl.GLES30.GL_TEXTURE_3D;
-    public static final int GL_TEXTURE_BINDING_3D = android.opengl.GLES30.GL_TEXTURE_BINDING_3D;
+public final class GLMethods {
+    private GLMethods() {}
 
     // Vertex specification
     public static void glEnableVertexAttribArray(int index) { android.opengl.GLES20.glEnableVertexAttribArray(index); }
@@ -131,4 +87,14 @@ public final class GLAM {
     // Error handling & queries
     public static int glGetError() { return android.opengl.GLES20.glGetError(); }
     public static void glGetIntegerv(int pname, int[] params, int offset) { android.opengl.GLES20.glGetIntegerv(pname, params, offset); }
+
+    static ThreadLocal<int[]> ints = ThreadLocal.withInitial(() -> new int[1]);
+    public static int glGetInteger(int pname) {
+        int[] ints = GLMethods.ints.get();
+        glGetIntegerv(pname, ints, 0);
+        return ints[0];
+    }
+
+    public static String glGetString(int name) { return android.opengl.GLES32.glGetString(name); }
+
 }

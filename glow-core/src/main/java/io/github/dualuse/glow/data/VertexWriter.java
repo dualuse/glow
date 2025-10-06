@@ -1,18 +1,20 @@
 package io.github.dualuse.glow.data;
 
-import static io.github.dualuse.glow.GLAM.GL_FLOAT;
-import static io.github.dualuse.glow.GLAM.GL_UNSIGNED_BYTE;
 
 import java.nio.ByteBuffer;
 import java.nio.FloatBuffer;
 
 import io.github.dualuse.glow.GLAttrib;
+import io.github.dualuse.glow.GLConstants;
+
+import static io.github.dualuse.glow.GLConstants.*;
+import static io.github.dualuse.glow.GLConstants.GL_FLOAT;
 
 // VertexWriter trait to encapsulate-away vertex data specification from external accessors
 public interface VertexWriter {
     public ByteBuffer buffer(GLAttrib loc, int type, boolean normalized, int dim, int count);
 
-    private ByteBuffer bufferub(GLAttrib loc, int dim, int count) { return buffer(loc,GL_UNSIGNED_BYTE,YES,dim,count); }
+    private ByteBuffer bufferub(GLAttrib loc, int dim, int count) { return buffer(loc, GL_UNSIGNED_BYTE,YES,dim,count); }
     private ByteBuffer bufferf(GLAttrib loc, int dim, int count) { return buffer(loc,GL_FLOAT,NO,dim,count); }
     private void bufferfv(GLAttrib loc, int dim, float[] values) {
         assert values.length % dim == 0;

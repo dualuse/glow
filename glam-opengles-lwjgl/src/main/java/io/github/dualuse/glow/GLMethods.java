@@ -13,8 +13,8 @@ import java.nio.IntBuffer;
 /**
  * LWJGL OpenGL ES provider for the unified GLAM API.
  */
-public final class GLAM {
-    private GLAM() {}
+public final class GLMethods {
+    private GLMethods() {}
 
     // Common GL constants (must match real GL values; keep in sync with providers)
     public static final int GL_NO_ERROR = GLES20.GL_NO_ERROR;
@@ -51,6 +51,19 @@ public final class GLAM {
     public static final int GL_FRAMEBUFFER_UNSUPPORTED = GLES20.GL_FRAMEBUFFER_UNSUPPORTED;
     public static final int GL_FRAMEBUFFER_INCOMPLETE_MULTISAMPLE = GLES30.GL_FRAMEBUFFER_INCOMPLETE_MULTISAMPLE; // ES 3.0+
     public static final int GL_FRAMEBUFFER_INCOMPLETE_LAYER_TARGETS = GLES32.GL_FRAMEBUFFER_INCOMPLETE_LAYER_TARGETS; // ES 3.2
+
+    public static final int GL_COLOR_ATTACHMENT0 = GLES20.GL_COLOR_ATTACHMENT0;
+    public static final int GL_COLOR_ATTACHMENT1 = GLES20.GL_COLOR_ATTACHMENT0+1;
+    public static final int GL_COLOR_ATTACHMENT2 = GLES20.GL_COLOR_ATTACHMENT0+2;
+    public static final int GL_COLOR_ATTACHMENT3 = GLES20.GL_COLOR_ATTACHMENT0+3;
+    public static final int GL_COLOR_ATTACHMENT4 = GLES20.GL_COLOR_ATTACHMENT0+4;
+    public static final int GL_COLOR_ATTACHMENT5 = GLES20.GL_COLOR_ATTACHMENT0+5;
+    public static final int GL_COLOR_ATTACHMENT6 = GLES20.GL_COLOR_ATTACHMENT0+6;
+    public static final int GL_COLOR_ATTACHMENT7 = GLES20.GL_COLOR_ATTACHMENT0+7;
+
+    public static final int GL_DEPTH_ATTACHMENT = GLES20.GL_DEPTH_ATTACHMENT;
+    public static final int GL_STENCIL_ATTACHMENT = GLES20.GL_STENCIL_ATTACHMENT;
+
 
     public static final int GL_COMPILE_STATUS = GLES20.GL_COMPILE_STATUS;
     public static final int GL_LINK_STATUS = GLES20.GL_LINK_STATUS;
@@ -229,4 +242,13 @@ public final class GLAM {
             buf.get(params, offset, buf.remaining());
         }
     }
+
+    public static int glGetInteger(int pname) {
+        return GLES20.glGetInteger(pname);
+    }
+
+    public static String glGetString(int name) {
+        return GLES20.glGetString(name);
+    }
+
 }

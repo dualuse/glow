@@ -15,7 +15,7 @@ public abstract class TextureData implements TextureSource {
 	
 	@Override public int getTextureWidth() { return width; }
 	@Override public int getTextureHeight() { return height; }
-	@Override public int getBitsPerPixel() { return bitsPerPixel; }
+	@Override public int getPixelStride() { return bitsPerPixel; }
 	@Override public int getFormat() { return format; }
 	@Override public int getType() { return type; }
 }

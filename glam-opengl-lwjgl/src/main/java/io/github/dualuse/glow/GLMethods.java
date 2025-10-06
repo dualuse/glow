@@ -1,12 +1,6 @@
 package io.github.dualuse.glow;
 
-import org.lwjgl.opengl.GL11;
-import org.lwjgl.opengl.GL12;
-import org.lwjgl.opengl.GL13;
-import org.lwjgl.opengl.GL20;
-import org.lwjgl.opengl.GL30;
-import org.lwjgl.opengl.GL32;
-import org.lwjgl.opengl.GL42;
+import org.lwjgl.opengl.*;
 import org.lwjgl.system.MemoryStack;
 
 import java.nio.Buffer;
@@ -17,52 +11,8 @@ import java.nio.IntBuffer;
 /**
  * LWJGL OpenGL provider for the unified GLAM API.
  */
-public final class GLAM {
-    private GLAM() {}
-
-    // constants (sourced from LWJGL OpenGL bindings)
-    public static final int GL_NO_ERROR = GL11.GL_NO_ERROR;
-    public static final int GL_FALSE = GL11.GL_FALSE;
-
-    public static final int GL_BYTE = GL11.GL_BYTE;
-    public static final int GL_UNSIGNED_BYTE = GL11.GL_UNSIGNED_BYTE;
-    public static final int GL_SHORT = GL11.GL_SHORT;
-    public static final int GL_UNSIGNED_SHORT = GL11.GL_UNSIGNED_SHORT;
-    public static final int GL_INT = GL11.GL_INT;
-    public static final int GL_UNSIGNED_INT = GL11.GL_UNSIGNED_INT;
-    public static final int GL_FLOAT = GL11.GL_FLOAT;
-
-    public static final int GL_INVALID_ENUM = GL11.GL_INVALID_ENUM;
-    public static final int GL_INVALID_VALUE = GL11.GL_INVALID_VALUE;
-    public static final int GL_INVALID_OPERATION = GL11.GL_INVALID_OPERATION;
-
-    public static final int GL_TEXTURE_2D = GL11.GL_TEXTURE_2D;
-    public static final int GL_TEXTURE_CUBE_MAP = GL13.GL_TEXTURE_CUBE_MAP;
-    public static final int GL_TEXTURE_BINDING_2D = GL11.GL_TEXTURE_BINDING_2D;
-    public static final int GL_UNPACK_ALIGNMENT = GL11.GL_UNPACK_ALIGNMENT;
-
-    // Common texture formats used by glow-core
-    public static final int GL_RGBA = GL11.GL_RGBA;
-
-    public static final int GL_RENDERBUFFER = GL30.GL_RENDERBUFFER;
-    public static final int GL_RENDERBUFFER_BINDING = GL30.GL_RENDERBUFFER_BINDING;
-
-    public static final int GL_FRAMEBUFFER = GL30.GL_FRAMEBUFFER;
-    public static final int GL_FRAMEBUFFER_BINDING = GL30.GL_FRAMEBUFFER_BINDING;
-    public static final int GL_FRAMEBUFFER_COMPLETE = GL30.GL_FRAMEBUFFER_COMPLETE;
-    public static final int GL_FRAMEBUFFER_INCOMPLETE_ATTACHMENT = GL30.GL_FRAMEBUFFER_INCOMPLETE_ATTACHMENT;
-    public static final int GL_FRAMEBUFFER_INCOMPLETE_MISSING_ATTACHMENT = GL30.GL_FRAMEBUFFER_INCOMPLETE_MISSING_ATTACHMENT;
-    public static final int GL_FRAMEBUFFER_UNSUPPORTED = GL30.GL_FRAMEBUFFER_UNSUPPORTED;
-    public static final int GL_FRAMEBUFFER_INCOMPLETE_MULTISAMPLE = GL30.GL_FRAMEBUFFER_INCOMPLETE_MULTISAMPLE; // GL 3.0+
-    public static final int GL_FRAMEBUFFER_INCOMPLETE_LAYER_TARGETS = GL32.GL_FRAMEBUFFER_INCOMPLETE_LAYER_TARGETS; // GL 3.2
-
-    public static final int GL_COMPILE_STATUS = GL20.GL_COMPILE_STATUS;
-    public static final int GL_LINK_STATUS = GL20.GL_LINK_STATUS;
-
-    // GL 3.0 texture targets/bindings
-    public static final int GL_TEXTURE_2D_ARRAY = GL30.GL_TEXTURE_2D_ARRAY;
-    public static final int GL_TEXTURE_3D = GL12.GL_TEXTURE_3D;
-    public static final int GL_TEXTURE_BINDING_3D = GL12.GL_TEXTURE_BINDING_3D;
+public final class GLMethods implements GLConstants, GLErrors {
+    private GLMethods() {}
 
     // Vertex specification
     public static void glEnableVertexAttribArray(int index) { GL20.glEnableVertexAttribArray(index); }
@@ -248,5 +198,16 @@ public final class GLAM {
             data[offset] = buf.get(0);
         }
     }
+
+    public static int glGetInteger(int pname) {
+        return GL11.glGetInteger(pname);
+    }
+
+
+    public static String glGetString(int name) {
+        return GL11.glGetString(name);
+    }
+
+
     public static int glGetError() { return GL11.glGetError(); }
 }

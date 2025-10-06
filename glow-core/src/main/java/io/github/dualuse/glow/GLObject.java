@@ -1,14 +1,11 @@
 package io.github.dualuse.glow;
 
-import static io.github.dualuse.glow.GLAM.GL_INVALID_ENUM;
-import static io.github.dualuse.glow.GLAM.GL_INVALID_OPERATION;
-import static io.github.dualuse.glow.GLAM.GL_INVALID_VALUE;
-import static io.github.dualuse.glow.GLAM.GL_NO_ERROR;
-import static io.github.dualuse.glow.GLAM.glGetError;
-
-import io.github.dualuse.glow.GLAM;
+import io.github.dualuse.glow.model.ValueLiterals;
 
 import java.util.function.IntConsumer;
+
+import static io.github.dualuse.glow.GLMethods.*;
+import static io.github.dualuse.glow.GLErrors.*;
 
 abstract class GLObject {
     public final int UNINITIALIZED = -1;
@@ -16,16 +13,19 @@ abstract class GLObject {
     private IntConsumer updates = NOP;
 
     @SuppressWarnings("unchecked")
-    public <T> T post(IntConsumer next) {
+    protected <T> T enqueue(IntConsumer next) {
         updates = updates.andThen(checked(next));
         return (T) this;
     }
 
     public GLObject() { }
     protected GLObject(int name ) { this.name[0] = name; }
-    protected GLObject(GLObject that ) { this.name[0] = that.name[0]; }
 
-    private int name[] = { UNINITIALIZED };
+    @SuppressWarnings("CopyConstructorMissesField")
+    protected GLObject(GLObject that) { this.name[0] = that.name[0]; }
+
+    private final int[] name = { UNINITIALIZED };
+    private int target = UNINITIALIZED;
 
     public int get() {
         if (name[0]== UNINITIALIZED)
@@ -34,17 +34,22 @@ abstract class GLObject {
         return name[0];
     }
 
-    public boolean bind(int target, Runnable onceBound) {
+    final protected boolean bind(int target, Runnable onceBound) {
         int binding = binding(target);
-        boolean valid = bind(target);
+        boolean valid = flush(target);
         onceBound.run();
         bind(target, binding);
         return valid;
     }
 
-    public boolean bind(int target) {
+    final public GLObject bind(int target) {
         bind(target,get());
+        this.target = target;
+        return this;
+    }
 
+    final public boolean flush() { return flush(target); }
+    protected boolean flush(int target) {
         IntConsumer pending = this.updates;
         if (pending==null)
             return true;
@@ -53,6 +58,10 @@ abstract class GLObject {
         pending.accept(target);
 
         return updates == NOP;
+    }
+
+    final protected boolean blush(int target) {
+        return bind(target).flush(target);
     }
 
     public void delete() {
@@ -66,12 +75,6 @@ abstract class GLObject {
     abstract protected void bind(int target, int name);
     abstract protected void generate(int[] names);
     abstract protected void delete(int[] names);
-
-    protected int glGetInteger(int pname) {
-        int[] params = {0}; //count on escape analysis to not let that count as heap allocation
-        GLAM.glGetIntegerv(pname,params,0);
-        return params[0];
-    }
 
     private IntConsumer checked( IntConsumer c ) {
         return c; //do not inject checks if not debugging
@@ -92,4 +95,31 @@ abstract class GLObject {
     private void fail(String message) {
         throw new RuntimeException(message);
     }
+
+    protected static boolean checkEquals(int expected, int actual) {
+        return expected==actual;
+    }
+
+    protected static int assertConstant(int expected, int actual) {
+        assert actual==expected:"Expected: "+ ValueLiterals.CONSTANTS.get(expected)+"(was "+ ValueLiterals.CONSTANTS.get(actual)+")";
+        return actual;
+    }
+
+    protected static int assertStatus(int expected, int actual) {
+        assert actual==expected:"Expected: "+ ValueLiterals.ERRORS.get(expected)+"(was "+ ValueLiterals.ERRORS.get(actual)+")";
+        return actual;
+    }
+
+    protected static int requireStatus(int required, int actual) {
+        if (actual!=required)
+            throw new IllegalStateException("Required: "+ ValueLiterals.ERRORS.get(required)+"(was "+ ValueLiterals.ERRORS.get(actual)+")");
+
+        return actual;
+    }
+
+
+
 }
+
+
+

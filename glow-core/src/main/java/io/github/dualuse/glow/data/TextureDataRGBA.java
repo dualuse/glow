@@ -1,9 +1,9 @@
 package io.github.dualuse.glow.data;
 
-import static io.github.dualuse.glow.GLAM.GL_RGBA;
-import static io.github.dualuse.glow.GLAM.GL_UNSIGNED_BYTE;
-
 import java.nio.ByteBuffer;
+
+import static io.github.dualuse.glow.GLConstants.GL_RGBA;
+import static io.github.dualuse.glow.GLConstants.GL_UNSIGNED_BYTE;
 
 public class TextureDataRGBA extends TextureData {
 

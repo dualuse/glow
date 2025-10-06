@@ -1,58 +1,13 @@
 package io.github.dualuse.glow;
 
 import java.nio.Buffer;
-import io.github.dualuse.glam.DummyOperationException;
 
 /**
  * Unified Dummy/OpenGL abstraction API for all GL(ES) levels used by Glow.
  * Providers must implement the same class and members to be drop-in compatible.
  */
-public final class GLAM {
-    private GLAM() {}
-
-    // Common GL constants (must match real GL values; keep in sync with providers)
-    public static final int GL_NO_ERROR = 0;
-    public static final int GL_FALSE = 0;
-
-    public static final int GL_BYTE = 0x1400;
-    public static final int GL_UNSIGNED_BYTE = 0x1401;
-    public static final int GL_SHORT = 0x1402;
-    public static final int GL_UNSIGNED_SHORT = 0x1403;
-    public static final int GL_INT = 0x1404;
-    public static final int GL_UNSIGNED_INT = 0x1405;
-    public static final int GL_FLOAT = 0x1406;
-
-    public static final int GL_INVALID_ENUM = 0x0500;
-    public static final int GL_INVALID_VALUE = 0x0501;
-    public static final int GL_INVALID_OPERATION = 0x0502;
-
-    public static final int GL_TEXTURE_2D = 0x0DE1;
-    public static final int GL_TEXTURE_CUBE_MAP = 0x8513;
-    public static final int GL_TEXTURE_BINDING_2D = 0x8069;
-    public static final int GL_UNPACK_ALIGNMENT = 0x0CF5;
-
-    // Common texture formats used by glow-core
-    public static final int GL_RGBA = 0x1908;
-
-    public static final int GL_RENDERBUFFER = 0x8D41;
-    public static final int GL_RENDERBUFFER_BINDING = 0x8CA7;
-
-    public static final int GL_FRAMEBUFFER = 0x8D40;
-    public static final int GL_FRAMEBUFFER_BINDING = 0x8CA6;
-    public static final int GL_FRAMEBUFFER_COMPLETE = 0x8CD5;
-    public static final int GL_FRAMEBUFFER_INCOMPLETE_ATTACHMENT = 0x8CD6;
-    public static final int GL_FRAMEBUFFER_INCOMPLETE_MISSING_ATTACHMENT = 0x8CD7;
-    public static final int GL_FRAMEBUFFER_UNSUPPORTED = 0x8CDD;
-    public static final int GL_FRAMEBUFFER_INCOMPLETE_MULTISAMPLE = 0x8D56; // ES 3.0+
-    public static final int GL_FRAMEBUFFER_INCOMPLETE_LAYER_TARGETS = 0x8DA8; // ES 3.2
-
-    public static final int GL_COMPILE_STATUS = 0x8B81;
-    public static final int GL_LINK_STATUS = 0x8B82;
-
-    // ES 3.0 texture targets/bindings
-    public static final int GL_TEXTURE_2D_ARRAY = 0x8C1A;
-    public static final int GL_TEXTURE_3D = 0x806F;
-    public static final int GL_TEXTURE_BINDING_3D = 0x806A;
+public final class GLMethods {
+    private GLMethods() {}
 
     // Vertex specification
     public static void glEnableVertexAttribArray(int index) { unsupported(); }
@@ -113,9 +68,14 @@ public final class GLAM {
     public static int glCheckFramebufferStatus(int target) { unsupported(); return 0; }
 
     // Error handling & queries
-    public static int glGetError() { unsupported(); return GL_NO_ERROR; }
+    public static int glGetError() { unsupported(); return 0; }
     public static void glGetIntegerv(int pname, int[] params, int offset) { unsupported(); }
 
+    public static int glGetInteger(int pname) { unsupported(); return -1; }
+    public static String glGetString(int name) { unsupported(); return null; }
+
+
+    /////////////////////////////////////////// INTERNAL HELPER FUNCTIONS  ///////////////////////////////////
     private static void unsupported() {
         throw new DummyOperationException();
     }
