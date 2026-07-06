@@ -37,19 +37,19 @@ import static io.github.dualuse.glow.GLConstants.*;  // GL_TRIANGLES, GL_VERTEX_
 
 // --- describe once — no GL context needed yet ---
 GLProgram program = new GLProgram(
-    new GLShader(GL_VERTEX_SHADER,
-        "uniform float angle;" +
-        "attribute vec2 position;" +
-        "attribute vec3 color;" +
-        "varying   vec3 v_color;" +
-        "void main() {" +
-        "  v_color = color;" +
-        "  float c = cos(angle), s = sin(angle);" +
-        "  gl_Position = vec4(mat2(c, s, -s, c) * position, 0.0, 1.0);" +
-        "}"),
-    new GLShader(GL_FRAGMENT_SHADER,
-        "varying vec3 v_color;" +
-        "void main() { gl_FragColor = vec4(v_color, 1.0); }")
+    new GLShader(GL_VERTEX_SHADER, """
+        uniform float angle;
+        attribute vec2 position;
+        attribute vec3 color;
+        varying   vec3 v_color;
+        void main() {
+          v_color = color;
+          float c = cos(angle), s = sin(angle);
+          gl_Position = vec4(mat2(c, s, -s, c) * position, 0.0, 1.0);
+        }"""),
+    new GLShader(GL_FRAGMENT_SHADER, """
+        varying vec3 v_color;
+        void main() { gl_FragColor = vec4(v_color, 1.0); }""")
 );
 
 GLUniform angle   = program.getUniform("angle");     // handles; locations resolve on first use
@@ -69,7 +69,9 @@ triangle.drawArrays();              // enables pointers, glDrawArrays, disables 
 ```
 
 Every call above is recognizable GL — just without the buffer arithmetic, the location
-bookkeeping, and the "did I compile that shader yet?" dance. This exact scene is
+bookkeeping, and the "did I compile that shader yet?" dance. (Shader sources are shown as text
+blocks — the library itself targets Java 11 bytecode, but your code can be any newer Java.)
+This exact scene is
 [`SpinningTriangle`](glow-scenes/src/main/java/io/github/dualuse/glow/scenes/SpinningTriangle.java),
 runnable with `./gradlew :glow-demo:runHelloTriangle`.
 
@@ -143,7 +145,12 @@ Each of these is a runnable scene in [`glow-scenes`](glow-scenes/) with a window
 
 ## Using Glow in your project
 
-Glow is two dependencies: the wrapper library, and **one** GL provider for your platform.
+Glow is two dependencies: **`glow-core`**, the object-wrapper library — and **one GLAM provider**
+for your platform. GLAM (the **GL Abstract Model**) is *not* an OpenGL implementation: it is a
+thin translation layer that presents one homogeneous static GL API for `glow-core` to plug in and
+out of. Underneath, a GLAM provider requires a real GL binding and a real context — LWJGL on the
+desktop, Android's `android.opengl` on Android — and translates the uniform calls onto it at zero
+dispatch cost.
 
 | You are building | Depend on |
 |---|---|
@@ -152,7 +159,7 @@ Glow is two dependencies: the wrapper library, and **one** GL provider for your 
 | an Android app | `glow-core` + `glam-opengles-android` |
 | a platform-independent library of rendering code | `glow-core` only (compile against `glam-dummy`) |
 
-Glow is not yet on Maven Central (see [plan.md](plan.md)); until then, consume it as a
+Glow is not yet on Maven Central; until then, consume it as a
 [Gradle included build](https://docs.gradle.org/current/userguide/composite_builds.html):
 
 ```kotlin
@@ -161,8 +168,8 @@ includeBuild("path/to/Glow")
 
 // build.gradle.kts
 dependencies {
-    implementation("glow:glow-core")
-    runtimeOnly("glow:glam-opengl-lwjgl")   // or your platform's provider
+    implementation("io.github.dualuse:glow-core")
+    runtimeOnly("io.github.dualuse:glam-opengl-lwjgl")   // or your platform's provider
 }
 ```
 
@@ -180,15 +187,10 @@ Three things Glow deliberately does **not** do for you (they belong to your plat
 
 ## The design — and why it looks like this
 
-Glow is the latest of several attempts (see [Heritage](#heritage)) at the question: **how much
-abstraction is exactly right for hand-written OpenGL?** Its ancestors reached for cleverness —
-reflective GLSL binding, change-counter auto-recompiles, global uniform buses — and every one of
-those features eventually made the library hard to trust. One commit in the production ancestor
-says it best:
-
-> `removed GLVertexAttribLabel, too much magic.`
-
-Glow distills what survived into rules, and one mechanism.
+Glow is built around one question: **how much abstraction is exactly right for hand-written
+OpenGL?** Its answer is a hard-won conviction: every feature that behaves *implicitly* —
+reflective GLSL-to-field binding, automatic recompiles, globally auto-wired state — eventually
+makes a graphics library impossible to reason about. So Glow is rules, and one mechanism.
 
 ### The rules
 
@@ -262,16 +264,16 @@ provider on your runtime classpath supplies the real calls. A build-time parity 
 
 | Module | Role | Details |
 |---|---|---|
-| [`glam-constants`](glam-constants/README.md) | the canonical `GLConstants`/`GLErrors` token values — defined exactly once | base project of every provider |
-| [`glam-dummy`](glam-dummy/README.md) | **the contract**: the full `GLMethods` surface, throwing | what `glow-core` compiles against; the tripwire the tests use |
-| [`glam-opengl-lwjgl`](glam-opengl-lwjgl/README.md) | desktop OpenGL provider (LWJGL 3) | 2.1 compat … core profiles; macOS quirks handled |
-| [`glam-opengles-lwjgl`](glam-opengles-lwjgl/README.md) | OpenGL ES provider (LWJGL 3) | ES 2.0 base, ES 3.0 for VAOs/blit/texStorage |
-| [`glam-opengles-android`](glam-opengles-android/README.md) | Android GLES provider | 1:1 delegation to `android.opengl.GLES20/30` |
-| [`glow-core`](glow-core/README.md) | **the library** — everything in the table above | zero platform dependencies |
-| [`glow-scenes`](glow-scenes/README.md) | renderable scenes: *what* to draw, zero platform code | drawn unchanged on desktop and Android |
-| [`glow-demo`](glow-demo/README.md) | desktop shells: *where* to draw — GLFW, Swing, SWT | one `run*` Gradle task per demo |
-| [`glow-app`](glow-app/README.md) | Android shell drawing `glow-scenes` on a `GLSurfaceView` | the glam swap, live |
-| [`glow-verify`](glow-verify/README.md) | end-to-end pixel-probe rendering verification | real contexts, analytical expectations, CI |
+| [glam-constants](glam-constants/README.md) | the canonical `GLConstants`/`GLErrors` token values — defined exactly once | base project of every provider |
+| [glam-dummy](glam-dummy/README.md) | **the contract**: the full `GLMethods` surface, throwing | what `glow-core` compiles against; the tripwire the tests use |
+| [glam-opengl-lwjgl](glam-opengl-lwjgl/README.md) | desktop OpenGL provider (LWJGL 3) | 2.1 compat up to core profiles; macOS quirks handled |
+| [glam-opengles-lwjgl](glam-opengles-lwjgl/README.md) | OpenGL ES provider (LWJGL 3) | ES 2.0 base, ES 3.0 for VAOs/blit/texStorage |
+| [glam-opengles-android](glam-opengles-android/README.md) | Android GLES provider | 1:1 delegation to `android.opengl.GLES20/30` |
+| [glow-core](glow-core/README.md) | **the library** — everything in the table above | zero platform dependencies |
+| [glow-scenes](glow-scenes/README.md) | renderable scenes: *what* to draw, zero platform code | drawn unchanged on desktop and Android |
+| [glow-demo](glow-demo/README.md) | desktop shells: *where* to draw — GLFW, Swing, SWT | one `run*` Gradle task per demo |
+| [glow-app](glow-app/README.md) | Android shell drawing glow-scenes on a `GLSurfaceView` | the glam swap, live |
+| [glow-verify](glow-verify/README.md) | end-to-end pixel-probe rendering verification | real contexts, analytical expectations, CI |
 
 ---
 
@@ -307,32 +309,6 @@ shells. Run from the repo root (each opens a window; `-Pframes=120` auto-closes)
 
 ---
 
-## Heritage
-
-Glow stands on three earlier attempts, all by the same author, each of which reached real maturity
-and then hit a design wall. Understanding them is understanding *why this one is shaped the way it
-is*.
-
-| Project | When | What it was | What it taught Glow |
-|---|---|---|---|
-| **[Glove](https://github.com/Holzschneider/Glove)** (`de.dualuse.glove`) | 2016 | *"openGL Object-oriented Visualization Environment"* — a solo experiment whose real core was incremental, bandwidth-throttled **texture streaming** (lock-free dirty rectangles, per-frame slab uploads); shaders/programs/VBOs present but skeletal; no FBO/VAO. | The deferred config-queue + lazy-allocation idiom (unbound object → `bind()` → bound object); the streaming engine; decoupling CPU-side pixel sources from GPU objects; thread-local scratch-buffer stacks. |
-| **[dualuse/glow](https://github.com/dualuse/glow)** (`de.dualuse.glow`) | 2018–2019 | A public snapshot of the second-generation wrapper (with Stefan Mader, LGPL v3): the `send()`-queue refined, plus change-counter dirty-tracking, hot-reload shaders, a global uniform bus, introspection-driven uniform validation. Client-arrays only; a prototype, not shipped. | The `send`/`bind` naming; enum-as-`IntConsumer` texture parameters; the streaming `FlowControl`. And the first warning signs: the auto-wiring and change-counters that later proved too clever. |
-| **[glow-old](https://github.com/Holzschneider/glow-old)** (`de.dualuse.glow`) | 2018–2019 | The **production library** behind TomTom's *MapCam* — the most mature ancestor: full VBO/VAO/FBO coverage, type-checked uniforms, GL-named enums, SWT/AWT/GLFW windowing, real CI/CD and a JUnit suite (~7,300 LOC). | Proof of what "done" looks like — **and the cautionary tale.** Reflective GLSL-variable binding was built, shipped, then torn out (`"removed GLVertexAttribLabel, too much magic"`). The web of change-counters that made it opaque is exactly what Glow refuses. |
-
-The current project keeps the ideas from that history that are **transparent** — the deferred
-queue, lazy allocation, fluent chaining, GL vocabulary, streaming uploads, and a thin static
-backend — and drops the ones that were **opaque** — change-counters, name-based introspection,
-reflective/annotation binding, global auto-wired state. On top, it adds the one genuinely new
-structural idea none of the ancestors had: the **`glam`/`glow` split** that lets the same clean OO
-layer sit on desktop GL, GLES, or Android at zero runtime cost.
-
-## Status & roadmap
-
-Glow covers its intended remit end to end and is verified from unit tests down to pixels on two
-context profiles and two operating systems. See **[plan.md](plan.md)** for the current state, the
-deliberately deferred features (opt-in type-checked uniforms, shader hot-reload, publishing), and
-the permanent design guardrails.
-
 ## License
 
-To be decided. (The `dualuse/glow` ancestor was LGPL v3.)
+To be decided.

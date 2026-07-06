@@ -2,7 +2,8 @@
 
 This document tracks where Glow stands against its goal — a releasable, pleasant, no-magic OpenGL
 object-wrapper library — and what is deliberately left for later. The philosophy is settled in the
-[README](README.md); the design guardrails at the bottom of this file apply to every change.
+[README](README.md), the lineage it distills is recorded in [HERITAGE.md](HERITAGE.md); the design
+guardrails at the bottom of this file apply to every change.
 
 ---
 
@@ -56,9 +57,14 @@ test*, and pixel-verified CI.
 - **`GLShaderFile` hot-reload** — opt-in file-watching shader subclass. Not started.
 - **UBOs, instancing, transform feedback, samplers objects** — beyond the bread-and-butter remit;
   add only when a real use asks for it (raw GL interop covers the exotic meanwhile).
-- **Maven Central publishing** — coordinates, signing, `maven-publish` wiring; and a license
-  decision (ancestor `dualuse/glow` was LGPL v3). Until then the README documents consumption as
-  a Gradle included build.
+- **Maven Central publishing** — signing, `maven-publish` wiring; and a license decision
+  (ancestor `dualuse/glow` was LGPL v3). The group is `io.github.dualuse` (set in the root build,
+  so included-build consumption already uses the final coordinates). Until then the README
+  documents consumption as a Gradle included build.
+- **Artifact naming rethink (bookmarked)** — before publishing, consider hiding the `-core`
+  suffix (artifact `glow` instead of `glow-core`) and folding the glam providers into one `glam`
+  artifact with backend **classifiers** (plain `glam` = the dummy contract, `glam:opengl-lwjgl`
+  etc. for providers).
 - **Windows CI leg** — the demo/verify path is OS-parameterized already; add a `windows-latest`
   job when needed.
 - **glow-app on-device test** — the APK builds in CI; an emulator instrumentation run would close

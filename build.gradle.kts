@@ -4,6 +4,12 @@ plugins {
     alias(libs.plugins.android.library) apply false
 }
 
+// Published coordinates: io.github.dualuse:<module>. Also what a Gradle included build
+// substitutes, so consumers can depend on "io.github.dualuse:glow-core" before any release.
+subprojects {
+    group = "io.github.dualuse"
+}
+
 /**
  * GLAM parity check.
  *
