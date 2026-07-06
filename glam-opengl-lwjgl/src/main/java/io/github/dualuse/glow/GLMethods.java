@@ -1,213 +1,298 @@
 package io.github.dualuse.glow;
 
-import org.lwjgl.opengl.*;
+import org.lwjgl.opengl.GL;
+import org.lwjgl.opengl.GL11;
+import org.lwjgl.opengl.GL13;
+import org.lwjgl.opengl.GL14;
+import org.lwjgl.opengl.GL15;
+import org.lwjgl.opengl.GL20;
+import org.lwjgl.opengl.GL30;
+import org.lwjgl.opengl.GL42;
 import org.lwjgl.system.MemoryStack;
+import org.lwjgl.system.MemoryUtil;
 
 import java.nio.Buffer;
 import java.nio.ByteBuffer;
 import java.nio.FloatBuffer;
 import java.nio.IntBuffer;
+import java.nio.ShortBuffer;
 
 /**
- * LWJGL OpenGL provider for the unified GLAM API.
+ * Desktop OpenGL provider of the GLAM contract, backed by LWJGL 3.
+ * <p>
+ * Signatures mirror {@code glam-dummy} exactly (verified by the {@code checkGlamParity} build
+ * task). ES-flavoured contract names map onto their identical desktop siblings
+ * ({@code glClearDepthf} → {@code glClearDepth}); {@code glTexStorage2D} falls back to a
+ * level-by-level {@code glTexImage2D} allocation on contexts older than GL 4.2 /
+ * ARB_texture_storage (notably macOS core profiles, which cap at GL 4.1).
  */
 public final class GLMethods implements GLConstants, GLErrors {
     private GLMethods() {}
 
-    // Vertex specification
+    // Frame operations
+    public static void glClear(int mask) { GL11.glClear(mask); }
+    public static void glClearColor(float red, float green, float blue, float alpha) { GL11.glClearColor(red, green, blue, alpha); }
+    public static void glClearDepthf(float depth) { GL11.glClearDepth(depth); }
+    public static void glClearStencil(int s) { GL11.glClearStencil(s); }
+    public static void glViewport(int x, int y, int width, int height) { GL11.glViewport(x, y, width, height); }
+    public static void glScissor(int x, int y, int width, int height) { GL11.glScissor(x, y, width, height); }
+    public static void glFinish() { GL11.glFinish(); }
+    public static void glFlush() { GL11.glFlush(); }
+
+    // State
+    public static void glEnable(int cap) { GL11.glEnable(cap); }
+    public static void glDisable(int cap) { GL11.glDisable(cap); }
+    public static boolean glIsEnabled(int cap) { return GL11.glIsEnabled(cap); }
+    public static void glBlendFunc(int sfactor, int dfactor) { GL11.glBlendFunc(sfactor, dfactor); }
+    public static void glBlendFuncSeparate(int srcRGB, int dstRGB, int srcAlpha, int dstAlpha) { GL14.glBlendFuncSeparate(srcRGB, dstRGB, srcAlpha, dstAlpha); }
+    public static void glBlendEquation(int mode) { GL14.glBlendEquation(mode); }
+    public static void glBlendColor(float red, float green, float blue, float alpha) { GL14.glBlendColor(red, green, blue, alpha); }
+    public static void glDepthFunc(int func) { GL11.glDepthFunc(func); }
+    public static void glDepthMask(boolean flag) { GL11.glDepthMask(flag); }
+    public static void glDepthRangef(float n, float f) { GL11.glDepthRange(n, f); }
+    public static void glColorMask(boolean red, boolean green, boolean blue, boolean alpha) { GL11.glColorMask(red, green, blue, alpha); }
+    public static void glStencilFunc(int func, int ref, int mask) { GL11.glStencilFunc(func, ref, mask); }
+    public static void glStencilOp(int fail, int zfail, int zpass) { GL11.glStencilOp(fail, zfail, zpass); }
+    public static void glStencilMask(int mask) { GL11.glStencilMask(mask); }
+    public static void glCullFace(int mode) { GL11.glCullFace(mode); }
+    public static void glFrontFace(int mode) { GL11.glFrontFace(mode); }
+    public static void glLineWidth(float width) { GL11.glLineWidth(width); }
+    public static void glPolygonOffset(float factor, float units) { GL11.glPolygonOffset(factor, units); }
+
+    // Vertex specification & drawing
     public static void glEnableVertexAttribArray(int index) { GL20.glEnableVertexAttribArray(index); }
     public static void glDisableVertexAttribArray(int index) { GL20.glDisableVertexAttribArray(index); }
     public static void glVertexAttribPointer(int index, int size, int type, boolean normalized, int stride, Buffer pointer) {
-        GL20.glVertexAttribPointer(index, size, type, normalized, stride, (ByteBuffer) pointer);
+        GL20.nglVertexAttribPointer(index, size, type, normalized, stride, address(pointer));
+    }
+    public static void glVertexAttribPointer(int index, int size, int type, boolean normalized, int stride, long offset) {
+        GL20.glVertexAttribPointer(index, size, type, normalized, stride, offset);
     }
     public static void glDrawArrays(int mode, int first, int count) { GL11.glDrawArrays(mode, first, count); }
+    public static void glDrawElements(int mode, int count, int type, Buffer indices) {
+        GL11.nglDrawElements(mode, count, type, address(indices));
+    }
+    public static void glDrawElements(int mode, int count, int type, long offset) {
+        GL11.glDrawElements(mode, count, type, offset);
+    }
 
-    // Texture
+    // Buffer objects
+    public static void glGenBuffers(int n, int[] buffers, int offset) { generate(n, buffers, offset, GL15::glGenBuffers); }
+    public static void glDeleteBuffers(int n, int[] buffers, int offset) { delete(n, buffers, offset, GL15::glDeleteBuffers); }
+    public static void glBindBuffer(int target, int buffer) { GL15.glBindBuffer(target, buffer); }
+    public static void glBufferData(int target, int size, Buffer data, int usage) {
+        if (data == null) GL15.glBufferData(target, size, usage);
+        else GL15.nglBufferData(target, size, address(data), usage);
+    }
+    public static void glBufferSubData(int target, int offset, int size, Buffer data) {
+        GL15.nglBufferSubData(target, offset, size, address(data));
+    }
+
+    // Vertex array objects
+    public static void glGenVertexArrays(int n, int[] arrays, int offset) { generate(n, arrays, offset, GL30::glGenVertexArrays); }
+    public static void glDeleteVertexArrays(int n, int[] arrays, int offset) { delete(n, arrays, offset, GL30::glDeleteVertexArrays); }
+    public static void glBindVertexArray(int array) { GL30.glBindVertexArray(array); }
+
+    // Textures
+    public static void glActiveTexture(int texture) { GL13.glActiveTexture(texture); }
     public static void glBindTexture(int target, int texture) { GL11.glBindTexture(target, texture); }
-    public static void glGenTextures(int n, int[] textures, int offset) {
-        if (n == 1) {
-            textures[offset] = GL11.glGenTextures();
-        } else {
-            try (MemoryStack stack = MemoryStack.stackPush()) {
-                IntBuffer buf = stack.mallocInt(n);
-                GL11.glGenTextures(buf);
-                buf.get(textures, offset, n);
-            }
-        }
-    }
-    public static void glDeleteTextures(int n, int[] textures, int offset) {
-        if (n == 1) {
-            GL11.glDeleteTextures(textures[offset]);
-        } else {
-            try (MemoryStack stack = MemoryStack.stackPush()) {
-                IntBuffer buf = stack.mallocInt(n);
-                buf.put(textures, offset, n).flip();
-                GL11.glDeleteTextures(buf);
-            }
-        }
-    }
+    public static void glGenTextures(int n, int[] textures, int offset) { generate(n, textures, offset, GL11::glGenTextures); }
+    public static void glDeleteTextures(int n, int[] textures, int offset) { delete(n, textures, offset, GL11::glDeleteTextures); }
     public static void glTexParameteri(int target, int pname, int param) { GL11.glTexParameteri(target, pname, param); }
+    public static void glTexParameterf(int target, int pname, float param) { GL11.glTexParameterf(target, pname, param); }
     public static void glTexImage2D(int target, int level, int internalformat, int width, int height, int border, int format, int type, Buffer pixels) {
-        GL11.glTexImage2D(target, level, internalformat, width, height, border, format, type, (ByteBuffer) pixels);
+        GL11.nglTexImage2D(target, level, internalformat, width, height, border, format, type, address(pixels));
     }
     public static void glTexSubImage2D(int target, int level, int xoffset, int yoffset, int width, int height, int format, int type, Buffer pixels) {
-        GL11.glTexSubImage2D(target, level, xoffset, yoffset, width, height, format, type, (ByteBuffer) pixels);
+        GL11.nglTexSubImage2D(target, level, xoffset, yoffset, width, height, format, type, address(pixels));
     }
-    public static void glPixelStorei(int pname, int param) { GL11.glPixelStorei(pname, param); }
-    public static void glGenerateMipmap(int target) { GL30.glGenerateMipmap(target); }
     public static void glTexStorage2D(int target, int levels, int internalformat, int width, int height) {
-        GL42.glTexStorage2D(target, levels, internalformat, width, height);
+        if (GL.getCapabilities().glTexStorage2D != 0L)
+            GL42.glTexStorage2D(target, levels, internalformat, width, height);
+        else // pre-GL4.2 fallback (e.g. macOS core profile): allocate each mip level explicitly
+            for (int level = 0, w = width, h = height; level < levels; level++, w = Math.max(1, w / 2), h = Math.max(1, h / 2))
+                GL11.nglTexImage2D(target, level, internalformat, w, h, 0, formatFor(internalformat), typeFor(internalformat), 0L);
+    }
+    public static void glCopyTexImage2D(int target, int level, int internalformat, int x, int y, int width, int height, int border) {
+        GL11.glCopyTexImage2D(target, level, internalformat, x, y, width, height, border);
+    }
+    public static void glCopyTexSubImage2D(int target, int level, int xoffset, int yoffset, int x, int y, int width, int height) {
+        GL11.glCopyTexSubImage2D(target, level, xoffset, yoffset, x, y, width, height);
+    }
+    public static void glGenerateMipmap(int target) { GL30.glGenerateMipmap(target); }
+    public static void glPixelStorei(int pname, int param) { GL11.glPixelStorei(pname, param); }
+    public static void glReadPixels(int x, int y, int width, int height, int format, int type, Buffer pixels) {
+        GL11.nglReadPixels(x, y, width, height, format, type, address(pixels));
     }
 
-    // Program/shader
-    public static int glCreateShader(int type) { return GL20.glCreateShader(type); }
-    public static void glShaderSource(int shader, String source) { GL20.glShaderSource(shader, source); }
-    public static void glCompileShader(int shader) { GL20.glCompileShader(shader); }
-    public static void glGetShaderiv(int shader, int pname, int[] params, int offset) {
-        if (params.length - offset < 1) throw new IllegalArgumentException("params must have at least one slot");
-        try (MemoryStack stack = MemoryStack.stackPush()) {
-            IntBuffer buf = stack.mallocInt(1);
-            GL20.glGetShaderiv(shader, pname, buf);
-            params[offset] = buf.get(0);
-        }
-    }
-    public static String glGetShaderInfoLog(int shader) { return GL20.glGetShaderInfoLog(shader); }
-    public static void glDeleteShader(int shader) { GL20.glDeleteShader(shader); }
-
+    // Programs & shaders
     public static int glCreateProgram() { return GL20.glCreateProgram(); }
+    public static void glDeleteProgram(int program) { GL20.glDeleteProgram(program); }
+    public static int glCreateShader(int type) { return GL20.glCreateShader(type); }
+    public static void glDeleteShader(int shader) { GL20.glDeleteShader(shader); }
+    public static void glShaderSource(int shader, String string) { GL20.glShaderSource(shader, string); }
+    public static void glCompileShader(int shader) { GL20.glCompileShader(shader); }
     public static void glAttachShader(int program, int shader) { GL20.glAttachShader(program, shader); }
     public static void glDetachShader(int program, int shader) { GL20.glDetachShader(program, shader); }
     public static void glLinkProgram(int program) { GL20.glLinkProgram(program); }
     public static void glUseProgram(int program) { GL20.glUseProgram(program); }
+    public static void glBindAttribLocation(int program, int index, String name) { GL20.glBindAttribLocation(program, index, name); }
+    public static int glGetAttribLocation(int program, String name) { return GL20.glGetAttribLocation(program, name); }
+    public static int glGetUniformLocation(int program, String name) { return GL20.glGetUniformLocation(program, name); }
     public static void glGetProgramiv(int program, int pname, int[] params, int offset) {
-        if (params.length - offset < 1) throw new IllegalArgumentException("params must have at least one slot");
-        try (MemoryStack stack = MemoryStack.stackPush()) {
-            IntBuffer buf = stack.mallocInt(1);
-            GL20.glGetProgramiv(program, pname, buf);
-            params[offset] = buf.get(0);
-        }
+        params[offset] = GL20.glGetProgrami(program, pname);
     }
     public static String glGetProgramInfoLog(int program) { return GL20.glGetProgramInfoLog(program); }
-    public static void glDeleteProgram(int program) { GL20.glDeleteProgram(program); }
+    public static void glGetShaderiv(int shader, int pname, int[] params, int offset) {
+        params[offset] = GL20.glGetShaderi(shader, pname);
+    }
+    public static String glGetShaderInfoLog(int shader) { return GL20.glGetShaderInfoLog(shader); }
 
     // Uniforms
-    public static int glGetUniformLocation(int program, String name) { return GL20.glGetUniformLocation(program, name); }
-    public static void glUniform1i(int location, int v0) { GL20.glUniform1i(location, v0); }
-    public static void glUniform1f(int location, float v0) { GL20.glUniform1f(location, v0); }
-    public static void glUniform2f(int location, float v0, float v1) { GL20.glUniform2f(location, v0, v1); }
-    public static void glUniform3f(int location, float v0, float v1, float v2) { GL20.glUniform3f(location, v0, v1, v2); }
-    public static void glUniform4f(int location, float v0, float v1, float v2, float v3) { GL20.glUniform4f(location, v0, v1, v2, v3); }
-    public static void glUniform1iv(int location, int count, int[] value, int offset) {
+    public static void glUniform1i(int location, int x) { GL20.glUniform1i(location, x); }
+    public static void glUniform1iv(int location, int count, int[] v, int offset) {
         try (MemoryStack stack = MemoryStack.stackPush()) {
             IntBuffer buf = stack.mallocInt(count);
-            buf.put(value, offset, count).flip();
+            buf.put(v, offset, count).flip();
             GL20.glUniform1iv(location, buf);
         }
     }
-    public static void glUniform2fv(int location, int count, float[] value, int offset) {
-        try (MemoryStack stack = MemoryStack.stackPush()) {
-            FloatBuffer buf = stack.mallocFloat(count * 2);
-            buf.put(value, offset, count * 2).flip();
-            GL20.glUniform2fv(location, buf);
-        }
+    public static void glUniform1f(int location, float x) { GL20.glUniform1f(location, x); }
+    public static void glUniform2f(int location, float x, float y) { GL20.glUniform2f(location, x, y); }
+    public static void glUniform3f(int location, float x, float y, float z) { GL20.glUniform3f(location, x, y, z); }
+    public static void glUniform4f(int location, float x, float y, float z, float w) { GL20.glUniform4f(location, x, y, z, w); }
+    public static void glUniform1fv(int location, int count, float[] v, int offset) { uniformfv(location, count, 1, v, offset, GL20::glUniform1fv); }
+    public static void glUniform2fv(int location, int count, float[] v, int offset) { uniformfv(location, count, 2, v, offset, GL20::glUniform2fv); }
+    public static void glUniform3fv(int location, int count, float[] v, int offset) { uniformfv(location, count, 3, v, offset, GL20::glUniform3fv); }
+    public static void glUniform4fv(int location, int count, float[] v, int offset) { uniformfv(location, count, 4, v, offset, GL20::glUniform4fv); }
+    public static void glUniformMatrix2fv(int location, int count, boolean transpose, float[] value, int offset) {
+        matrixfv(location, count, 4, transpose, value, offset, GL20::glUniformMatrix2fv);
     }
-    public static void glUniform3fv(int location, int count, float[] value, int offset) {
-        try (MemoryStack stack = MemoryStack.stackPush()) {
-            FloatBuffer buf = stack.mallocFloat(count * 3);
-            buf.put(value, offset, count * 3).flip();
-            GL20.glUniform3fv(location, buf);
-        }
-    }
-    public static void glUniform4fv(int location, int count, float[] value, int offset) {
-        try (MemoryStack stack = MemoryStack.stackPush()) {
-            FloatBuffer buf = stack.mallocFloat(count * 4);
-            buf.put(value, offset, count * 4).flip();
-            GL20.glUniform4fv(location, buf);
-        }
+    public static void glUniformMatrix3fv(int location, int count, boolean transpose, float[] value, int offset) {
+        matrixfv(location, count, 9, transpose, value, offset, GL20::glUniformMatrix3fv);
     }
     public static void glUniformMatrix4fv(int location, int count, boolean transpose, float[] value, int offset) {
-        try (MemoryStack stack = MemoryStack.stackPush()) {
-            FloatBuffer buf = stack.mallocFloat(count * 16);
-            buf.put(value, offset, count * 16).flip();
-            GL20.glUniformMatrix4fv(location, transpose, buf);
-        }
+        matrixfv(location, count, 16, transpose, value, offset, GL20::glUniformMatrix4fv);
     }
 
-    // Renderbuffer
+    // Renderbuffers
     public static void glBindRenderbuffer(int target, int renderbuffer) { GL30.glBindRenderbuffer(target, renderbuffer); }
-    public static void glGenRenderbuffers(int n, int[] renderbuffers, int offset) {
-        if (n == 1) {
-            renderbuffers[offset] = GL30.glGenRenderbuffers();
-        } else {
-            try (MemoryStack stack = MemoryStack.stackPush()) {
-                IntBuffer buf = stack.mallocInt(n);
-                GL30.glGenRenderbuffers(buf);
-                buf.get(renderbuffers, offset, n);
-            }
-        }
-    }
-    public static void glDeleteRenderbuffers(int n, int[] renderbuffers, int offset) {
-        if (n == 1) {
-            GL30.glDeleteRenderbuffers(renderbuffers[offset]);
-        } else {
-            try (MemoryStack stack = MemoryStack.stackPush()) {
-                IntBuffer buf = stack.mallocInt(n);
-                buf.put(renderbuffers, offset, n).flip();
-                GL30.glDeleteRenderbuffers(buf);
-            }
-        }
+    public static void glGenRenderbuffers(int n, int[] renderbuffers, int offset) { generate(n, renderbuffers, offset, GL30::glGenRenderbuffers); }
+    public static void glDeleteRenderbuffers(int n, int[] renderbuffers, int offset) { delete(n, renderbuffers, offset, GL30::glDeleteRenderbuffers); }
+    public static void glRenderbufferStorage(int target, int internalformat, int width, int height) {
+        GL30.glRenderbufferStorage(target, internalformat, width, height);
     }
     public static void glRenderbufferStorageMultisample(int target, int samples, int internalformat, int width, int height) {
         GL30.glRenderbufferStorageMultisample(target, samples, internalformat, width, height);
     }
 
-    // Framebuffer
+    // Framebuffers
     public static void glBindFramebuffer(int target, int framebuffer) { GL30.glBindFramebuffer(target, framebuffer); }
-    public static void glGenFramebuffers(int n, int[] framebuffers, int offset) {
-        if (n == 1) {
-            framebuffers[offset] = GL30.glGenFramebuffers();
-        } else {
-            try (MemoryStack stack = MemoryStack.stackPush()) {
-                IntBuffer buf = stack.mallocInt(n);
-                GL30.glGenFramebuffers(buf);
-                buf.get(framebuffers, offset, n);
-            }
-        }
-    }
-    public static void glDeleteFramebuffers(int n, int[] framebuffers, int offset) {
-        if (n == 1) {
-            GL30.glDeleteFramebuffers(framebuffers[offset]);
-        } else {
-            try (MemoryStack stack = MemoryStack.stackPush()) {
-                IntBuffer buf = stack.mallocInt(n);
-                buf.put(framebuffers, offset, n).flip();
-                GL30.glDeleteFramebuffers(buf);
-            }
-        }
+    public static void glGenFramebuffers(int n, int[] framebuffers, int offset) { generate(n, framebuffers, offset, GL30::glGenFramebuffers); }
+    public static void glDeleteFramebuffers(int n, int[] framebuffers, int offset) { delete(n, framebuffers, offset, GL30::glDeleteFramebuffers); }
+    public static void glFramebufferRenderbuffer(int target, int attachment, int renderbuffertarget, int renderbuffer) {
+        GL30.glFramebufferRenderbuffer(target, attachment, renderbuffertarget, renderbuffer);
     }
     public static void glFramebufferTexture2D(int target, int attachment, int textarget, int texture, int level) {
         GL30.glFramebufferTexture2D(target, attachment, textarget, texture, level);
     }
     public static int glCheckFramebufferStatus(int target) { return GL30.glCheckFramebufferStatus(target); }
+    public static void glBlitFramebuffer(int srcX0, int srcY0, int srcX1, int srcY1, int dstX0, int dstY0, int dstX1, int dstY1, int mask, int filter) {
+        GL30.glBlitFramebuffer(srcX0, srcY0, srcX1, srcY1, dstX0, dstY0, dstX1, dstY1, mask, filter);
+    }
 
-    // State queries and errors
-    public static void glGetIntegerv(int pname, int[] data, int offset) {
+    // Error handling & queries
+    public static int glGetError() { return GL11.glGetError(); }
+    public static void glGetIntegerv(int pname, int[] params, int offset) {
         try (MemoryStack stack = MemoryStack.stackPush()) {
-            IntBuffer buf = stack.mallocInt(1);
+            IntBuffer buf = stack.mallocInt(params.length - offset);
             GL11.glGetIntegerv(pname, buf);
-            data[offset] = buf.get(0);
+            buf.get(params, offset, buf.remaining());
+        }
+    }
+    public static void glGetFloatv(int pname, float[] params, int offset) {
+        try (MemoryStack stack = MemoryStack.stackPush()) {
+            FloatBuffer buf = stack.mallocFloat(params.length - offset);
+            GL11.glGetFloatv(pname, buf);
+            buf.get(params, offset, buf.remaining());
+        }
+    }
+    public static int glGetInteger(int pname) { return GL11.glGetInteger(pname); }
+    public static String glGetString(int name) { return GL11.glGetString(name); }
+
+    /////////////////////////////////////////// INTERNAL HELPER FUNCTIONS  ///////////////////////////////////
+
+    /** Position-aware native address of a (direct) NIO buffer; {@code null} maps to GL's null pointer. */
+    private static long address(Buffer b) {
+        if (b == null) return MemoryUtil.NULL;
+        if (b instanceof ByteBuffer) return MemoryUtil.memAddress((ByteBuffer) b);
+        if (b instanceof IntBuffer) return MemoryUtil.memAddress((IntBuffer) b);
+        if (b instanceof ShortBuffer) return MemoryUtil.memAddress((ShortBuffer) b);
+        if (b instanceof FloatBuffer) return MemoryUtil.memAddress((FloatBuffer) b);
+        throw new IllegalArgumentException("unsupported buffer type: " + b.getClass());
+    }
+
+    private interface Gen { void call(IntBuffer names); }
+
+    private static void generate(int n, int[] names, int offset, Gen gen) {
+        try (MemoryStack stack = MemoryStack.stackPush()) {
+            IntBuffer buf = stack.mallocInt(n);
+            gen.call(buf);
+            buf.get(names, offset, n);
         }
     }
 
-    public static int glGetInteger(int pname) {
-        return GL11.glGetInteger(pname);
+    private static void delete(int n, int[] names, int offset, Gen del) {
+        try (MemoryStack stack = MemoryStack.stackPush()) {
+            IntBuffer buf = stack.mallocInt(n);
+            buf.put(names, offset, n).flip();
+            del.call(buf);
+        }
     }
 
+    private interface UniformFv { void call(int location, FloatBuffer value); }
 
-    public static String glGetString(int name) {
-        return GL11.glGetString(name);
+    private static void uniformfv(int location, int count, int dim, float[] v, int offset, UniformFv u) {
+        try (MemoryStack stack = MemoryStack.stackPush()) {
+            FloatBuffer buf = stack.mallocFloat(count * dim);
+            buf.put(v, offset, count * dim).flip();
+            u.call(location, buf);
+        }
     }
 
+    private interface MatrixFv { void call(int location, boolean transpose, FloatBuffer value); }
 
-    public static int glGetError() { return GL11.glGetError(); }
+    private static void matrixfv(int location, int count, int dim, boolean transpose, float[] v, int offset, MatrixFv u) {
+        try (MemoryStack stack = MemoryStack.stackPush()) {
+            FloatBuffer buf = stack.mallocFloat(count * dim);
+            buf.put(v, offset, count * dim).flip();
+            u.call(location, transpose, buf);
+        }
+    }
+
+    /** A pixel-transfer format compatible with {@code internalformat}, for null-data allocations. */
+    private static int formatFor(int internalformat) {
+        switch (internalformat) {
+            case GL_DEPTH_COMPONENT16: case GL_DEPTH_COMPONENT24: case GL_DEPTH_COMPONENT32F:
+                return GL_DEPTH_COMPONENT;
+            case GL_DEPTH24_STENCIL8: case GL_DEPTH32F_STENCIL8:
+                return GL_DEPTH_STENCIL;
+            case GL_R8: case GL_R16F: case GL_R32F: return GL_RED;
+            case GL_RG8: case GL_RG16F: case GL_RG32F: return GL_RG;
+            case GL_RGB8: case GL_RGB565: case GL_RGB16F: case GL_RGB32F: return GL_RGB;
+            default: return GL_RGBA;
+        }
+    }
+
+    /** A pixel-transfer type compatible with {@code internalformat}, for null-data allocations. */
+    private static int typeFor(int internalformat) {
+        switch (internalformat) {
+            case GL_DEPTH_COMPONENT16: case GL_DEPTH_COMPONENT24: return GL_UNSIGNED_INT;
+            case GL_DEPTH_COMPONENT32F: return GL_FLOAT;
+            case GL_DEPTH24_STENCIL8: return GL_UNSIGNED_INT_24_8;
+            case GL_R16F: case GL_R32F: case GL_RG16F: case GL_RG32F:
+            case GL_RGB16F: case GL_RGB32F: case GL_RGBA16F: case GL_RGBA32F: return GL_FLOAT;
+            default: return GL_UNSIGNED_BYTE;
+        }
+    }
 }

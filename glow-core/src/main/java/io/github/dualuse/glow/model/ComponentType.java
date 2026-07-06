@@ -1,6 +1,11 @@
 package io.github.dualuse.glow.model;
 
 
+/**
+ * Type-safe GL component <em>type</em> — the per-component data type of client-side pixel data
+ * (e.g. {@code UNSIGNED_BYTE}, {@code FLOAT}, {@code UNSIGNED_SHORT_565}). Each constant carries the
+ * raw GL enum in {@link #value}. This is the {@code type} argument of {@code glTexImage2D}.
+ */
 public enum ComponentType {
     BYTE(0x1400),
     FLOAT(0x1406),

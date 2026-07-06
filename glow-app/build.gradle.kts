@@ -3,17 +3,15 @@ plugins {
 }
 
 android {
-    namespace = "io.github.dualuse.glow"
+    namespace = "io.github.dualuse.glow.app"
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "io.github.dualuse.glow"
-        minSdk = 34
+        applicationId = "io.github.dualuse.glow.app"
+        minSdk = 26   // adaptive launcher icons need 26; the glam library itself runs from 24
         targetSdk = 36
         versionCode = 1
         versionName = "1.0"
-
-        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
     buildTypes {
@@ -31,35 +29,13 @@ android {
     }
 }
 
-
-val osName = System.getProperty("os.name")!!
-val osArch = System.getProperty("os.arch")!!
-val lwjglNatives = when {
-    arrayOf("Linux", "SunOS", "Unix").any( osName::startsWith ) ->  "natives-linux${if (arrayOf("arm64", "aarch64","armv8").any ( osArch::startsWith )) "-arm64" else ""}"
-    arrayOf("Mac OS X", "Darwin").any( osName::startsWith ) -> "natives-macos${if (osArch.startsWith("aarch64")) "-arm64" else ""}"
-    arrayOf("Windows").any( osName::startsWith ) -> "natives-windows${if (osArch.contains("64")) if (osArch.startsWith("aarch64")) "-arm64" else "" else "natives-windows-x86"}"
-    else -> throw Error("Unrecognized or unsupported platform. Please set \"lwjglNatives\" manually")
-};
-
-
 dependencies {
-    implementation(libs.appcompat)
-    implementation(libs.material)
-
+    // The whole point of this app: the SAME scene classes the desktop demos draw,
+    // running over the Android GLES provider instead of the LWJGL one.
     implementation(project(":glow-core"))
+    implementation(project(":glow-scenes"))
     implementation(project(":glam-opengles-android"))
 
-    testImplementation(libs.junit)
-    testImplementation(project(":glam-opengl-lwjgl"))
-    testImplementation(project(":glam-opengles-lwjgl"))
-
-    implementation(platform(libs.lwjgl.bom))
-    implementation(libs.lwjgl)
-    implementation(libs.lwjgl.opengl)
-    implementation (variantOf(libs.lwjgl) { classifier("natives-macos-arm64")})
-    implementation (variantOf(libs.lwjgl.opengl) { classifier("natives-macos-arm64")})
-
-    androidTestImplementation(libs.ext.junit)
-    androidTestImplementation(libs.espresso.core)
+    implementation(libs.appcompat)
+    implementation(libs.material)
 }
-

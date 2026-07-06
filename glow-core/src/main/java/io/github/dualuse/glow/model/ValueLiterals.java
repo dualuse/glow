@@ -7,11 +7,24 @@ import java.lang.reflect.Modifier;
 import java.util.HashMap;
 import java.util.Map;
 
+/**
+ * Reverse lookup from raw GL token values to their {@code GL_*} names, used to render readable
+ * assertion and error messages ("Expected GL_FRAMEBUFFER_COMPLETE (was
+ * GL_FRAMEBUFFER_INCOMPLETE_ATTACHMENT)" instead of hex soup). Populated once, lazily, by
+ * reflecting over the {@link GLConstants}/{@link GLErrors} contract interfaces — debug-path only,
+ * never on the render path.
+ */
 public class ValueLiterals {
 
-    // will only be populated on first use
+    // will only be populated on first use (class initialization)
     protected final static Map<Integer,String> ERRORS = new ConstantsMap(GLErrors.class);
     protected final static Map<Integer,String> CONSTANTS = new ConstantsMap(GLConstants.class);
+
+    /** @return the {@code GL_*} name of a constant token value, or its hex literal if unknown. */
+    public static String constant(int value) { return CONSTANTS.get(value); }
+
+    /** @return the {@code GL_*} name of an error/status value, or its hex literal if unknown. */
+    public static String error(int value) { return ERRORS.get(value); }
 
     private static class ConstantsMap extends HashMap<Integer,String> {
         public ConstantsMap(Class<?> clazz) {
@@ -25,7 +38,7 @@ public class ValueLiterals {
 
         @Override
         public String get(Object o) {
-            if (this.containsKey(o)) return this.get(o);
+            if (this.containsKey(o)) return super.get(o);
             else return "0x"+Integer.toHexString(Integer.class.cast(o));
         }
     }

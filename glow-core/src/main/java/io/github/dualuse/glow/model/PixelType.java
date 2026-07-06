@@ -1,6 +1,12 @@
 package io.github.dualuse.glow.model;
 
 
+/**
+ * Type-safe GL pixel <em>format</em> — the channel layout of client-side pixel data
+ * (e.g. {@code RGBA}, {@code RGB}, {@code DEPTH_COMPONENT}). Each constant carries the raw GL enum
+ * in {@link #value}. This is the {@code format} argument of {@code glTexImage2D}, as opposed to the
+ * sized {@link StorageType} internal format.
+ */
 public enum PixelType {
     RGBA(0x1908),
     RGB(0x1907),

@@ -16,6 +16,7 @@ val lwjglNatives = when {
 
 dependencies {
     implementation(project(":glow-core"))
+    implementation(project(":glow-scenes"))        // the scenes — shared verbatim with the Android glow-app
     implementation(project(":glam-opengl-lwjgl"))
 
     implementation(platform(libs.lwjgl.bom))
@@ -31,7 +32,7 @@ dependencies {
 
     implementation (libs.lwjglx.lwjgl3.awt) { exclude(group = "org.lwjgl") }
 
-//    implementation("org.eclipse.platform:org.eclipse.swt.cocoa.macosx.aarch64:3.131.0")
+    implementation("org.eclipse.platform:org.eclipse.swt.cocoa.macosx.aarch64:3.131.0") { isTransitive = false }
 
     testImplementation(platform("org.junit:junit-bom:5.10.0"))
     testImplementation("org.junit.jupiter:junit-jupiter")
@@ -43,3 +44,35 @@ dependencies {
 tasks.test {
     useJUnitPlatform()
 }
+
+
+// --- demo run tasks ---------------------------------------------------------------------------
+//
+// Run any demo with e.g.:  ./gradlew :glow-demo:runHelloTriangle
+// Pass -Pframes=60 to auto-close after 60 frames (forwarded as -Dglow.demo.frames to the demo JVM).
+
+val isMacOs = arrayOf("Mac OS X", "Darwin").any(osName::startsWith)
+
+fun registerDemo(taskName: String, demoClass: String, startOnFirstThread: Boolean) =
+    tasks.register<JavaExec>(taskName) {
+        group = "demos"
+        description = "Runs $demoClass"
+        classpath = sourceSets["main"].runtimeClasspath
+        mainClass.set(demoClass)
+
+        // GLFW and SWT need the main thread on macOS; AWT/Swing must NOT get it
+        if (isMacOs && startOnFirstThread)
+            jvmArgs("-XstartOnFirstThread")
+
+        if (project.hasProperty("frames"))
+            systemProperty("glow.demo.frames", project.property("frames")!!)
+    }
+
+registerDemo("runHelloTriangle",     "io.github.dualuse.glow.demo.HelloTriangleDemo",     true)
+registerDemo("runVertexArray",       "io.github.dualuse.glow.demo.VertexArrayDemo",       true)
+registerDemo("runIndexedMesh",       "io.github.dualuse.glow.demo.IndexedMeshDemo",       true)
+registerDemo("runTexture",           "io.github.dualuse.glow.demo.TextureDemo",           true)
+registerDemo("runStreamingTexture",  "io.github.dualuse.glow.demo.StreamingTextureDemo",  true)
+registerDemo("runFramebuffer",       "io.github.dualuse.glow.demo.FramebufferDemo",       true)
+registerDemo("runSwing",             "io.github.dualuse.glow.demo.SwingDemo",             false)
+registerDemo("runSwt",               "io.github.dualuse.glow.demo.SwtDemo",               true)

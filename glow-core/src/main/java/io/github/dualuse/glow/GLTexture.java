@@ -2,6 +2,8 @@ package io.github.dualuse.glow;
 
 import io.github.dualuse.glow.data.FlowControl;
 import io.github.dualuse.glow.data.TextureSource;
+import io.github.dualuse.glow.model.ComponentType;
+import io.github.dualuse.glow.model.PixelType;
 import io.github.dualuse.glow.model.StorageType;
 
 import java.nio.ByteBuffer;
@@ -12,6 +14,21 @@ import static io.github.dualuse.glow.GLConstants.*;
 import static java.lang.Math.min;
 import static java.nio.ByteBuffer.allocateDirect;
 
+/**
+ * A wrapped OpenGL texture. Parameter and image-upload calls ({@link #texParameter},
+ * {@link #texImage2D}, {@link #texStorage2D}, {@link #generateMipmap}, ...) are recorded on the
+ * deferred queue of {@link GLObject} and applied when the texture is next bound via
+ * {@link #bindTexture(Target)}.
+ * <p>
+ * Beyond thin wrapping, {@code GLTexture} carries the one substantial behaviour Glow keeps from its
+ * production heritage: <b>bandwidth-throttled, resumable uploads</b>. A {@link FlowControl} meters
+ * how many bytes may be transferred per flush; when a large image cannot be uploaded in one frame,
+ * the remainder is re-{@code enqueue}d and finishes on subsequent binds — so a big asset never
+ * stalls the render loop. With the default (unlimited) {@link FlowControl} this path is a plain,
+ * single-shot {@code glTexImage2D}.
+ * <p>
+ * {@link #DEFAULT} wraps texture name {@code 0} (the unbound/default texture).
+ */
 public class GLTexture extends GLObject {
     private static final Object LOCK = new Object();
     private static final FlowControl DEFAULT_TEXTURE_UPLOAD_FLOW_CONTROL = requested -> requested;
@@ -29,8 +46,15 @@ public class GLTexture extends GLObject {
     @Override protected void delete(int[] names) { glDeleteTextures(names.length,names,0); }
     @Override protected int binding(int target) { return glGetInteger(bindingParameterNameForTarget(target)); }
 
-    /** bind texture and apply pending updates. returns true if no updates pending */
-    public GLTexture bindTexture(Target t) { super.bind(t.target); return this; }
+    /**
+     * Sets the {@link FlowControl} that meters this texture's upload bandwidth per flush.
+     * The default is unlimited (single-shot uploads). Explicit and opt-in — nothing throttles
+     * unless you ask for it.
+     */
+    public GLTexture setFlow(FlowControl flow) { this.constraint = flow; return this; }
+
+    /** Binds this texture to the given target and applies all pending updates (leaves it bound). */
+    public GLTexture bindTexture(Target t) { blush(t.target); return this; }
     public enum Target {
         TEXTURE_2D(GL_TEXTURE_2D),
         TEXTURE_CUBE_MAP(GL_TEXTURE_CUBE_MAP),
@@ -39,6 +63,19 @@ public class GLTexture extends GLObject {
 
         public final int target;
         Target(int target) { this.target = target; }
+    }
+
+    /** The six cube map faces — image upload targets for a texture bound to {@code TEXTURE_CUBE_MAP}. */
+    public enum Face {
+        POSITIVE_X(GL_TEXTURE_CUBE_MAP_POSITIVE_X),
+        NEGATIVE_X(GL_TEXTURE_CUBE_MAP_NEGATIVE_X),
+        POSITIVE_Y(GL_TEXTURE_CUBE_MAP_POSITIVE_Y),
+        NEGATIVE_Y(GL_TEXTURE_CUBE_MAP_NEGATIVE_Y),
+        POSITIVE_Z(GL_TEXTURE_CUBE_MAP_POSITIVE_Z),
+        NEGATIVE_Z(GL_TEXTURE_CUBE_MAP_NEGATIVE_Z);
+
+        public final int target;
+        Face(int target) { this.target = target; }
     }
 
 
@@ -54,6 +91,20 @@ public class GLTexture extends GLObject {
     public GLTexture texImage2D(int level, StorageType internalFormat, TextureSource src) { return texImage2D(level, internalFormat, src.getTextureWidth(), src.getTextureHeight(), src); }
     public GLTexture texImage2D(int level, StorageType internalFormat, int width, int height, TextureSource src) { return enqueue(target -> texImage2D(target, level, internalFormat.value, width, height, src)); }
     public GLTexture texStorage2D(int levels, StorageType internalFormat, int width, int height) { return enqueue(target -> glTexStorage2D(target, levels, internalFormat.value, width, height)); }
+
+    /**
+     * Allocates a level's storage without uploading pixels ({@code glTexImage2D} with {@code null}
+     * data) — the ES2/GL2-compatible way to size a texture for FBO attachment or later
+     * {@code texSubImage2D} writes. Format/type are explicit; Glow guesses nothing.
+     */
+    public GLTexture texImage2D(int level, StorageType internalFormat, int width, int height, PixelType format, ComponentType type) {
+        return enqueue(target -> glTexImage2D(target, level, internalFormat.value, width, height, 0, format.value, type.value, null));
+    }
+
+    /** Uploads a source into one specific cube map face (bind the texture to {@code TEXTURE_CUBE_MAP}). */
+    public GLTexture texImage2D(Face face, int level, StorageType internalFormat, TextureSource src) {
+        return enqueue(target -> texImage2D(face.target, level, internalFormat.value, src.getTextureWidth(), src.getTextureHeight(), src));
+    }
     public GLTexture texSubImage2D(int level, int width, int height, TextureSource src) { return texSubImage2D(level, 0,0, width, height, src); }
 
     public GLTexture texSubImage2D(int level, TextureSource src) {
@@ -197,8 +248,8 @@ public class GLTexture extends GLObject {
     private static int bindingParameterNameForTarget(int target) {
         switch (target) {
             case GL_TEXTURE_2D: return GL_TEXTURE_BINDING_2D;
-            case GL_TEXTURE_CUBE_MAP: return GL_TEXTURE_CUBE_MAP;
-            case GL_TEXTURE_2D_ARRAY: return GL_TEXTURE_2D_ARRAY;
+            case GL_TEXTURE_CUBE_MAP: return GL_TEXTURE_BINDING_CUBE_MAP;
+            case GL_TEXTURE_2D_ARRAY: return GL_TEXTURE_BINDING_2D_ARRAY;
             case GL_TEXTURE_3D: return GL_TEXTURE_BINDING_3D;
             default:
                 throw new IllegalArgumentException();

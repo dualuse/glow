@@ -20,18 +20,36 @@ import static io.github.dualuse.glow.GLConstants.*;
 import java.util.ArrayDeque;
 import java.util.Queue;
 
+/**
+ * A shader program: a set of {@link GLShader}s that are lazily created, compiled, attached and
+ * linked on first use.
+ * <p>
+ * Uniform and attribute handles ({@link GLUniform}, {@link GLAttrib}) can be requested
+ * <em>before</em> the program is linked; each registers itself as an {@link Input} and has its GL
+ * location resolved once, the first time {@link #useProgram()} runs. This is the full extent of the
+ * program's "cleverness" — there is no reflection, no introspection of active uniforms, and no
+ * automatic recompilation. A location resolved to {@code -1} simply stays inactive.
+ */
 public class GLProgram {
+    /**
+     * A parameter (uniform or attribute) whose GL location is resolved lazily against a linked
+     * program. Registered handles are drained and resolved on {@link GLProgram#useProgram()}.
+     */
     public static interface Input {
         void getLocation(GLProgram p);
     }
 
+    /** The shader stages that make up this program. */
     final public GLShader sources[];
     protected int program = 0, info[] = { 0 };
+    /** Uniform/attribute handles awaiting location resolution on the next {@link #useProgram()}. */
     protected Queue<Input> parameters = new ArrayDeque<>();
 
     public GLProgram(GLShader... components) { this.sources = components.clone(); }
 
+    /** @return a handle for the named uniform, resolved on the next {@link #useProgram()}. */
     public GLUniform getUniform(String name) { return new GLUniform(this, name); }
+    /** @return a handle for the named attribute, resolved on the next {@link #useProgram()}. */
     public GLAttrib getAttrib(String name) { return new GLAttrib(this, name); }
 
     /**
@@ -66,6 +84,11 @@ public class GLProgram {
         return program;
     }
 
+    /**
+     * Makes this program current ({@code glUseProgram}), linking it lazily via {@link #getProgram()}
+     * on first use, then resolves the GL location of every uniform/attribute handle registered so
+     * far. Resolution happens once per handle; subsequent calls only re-issue {@code glUseProgram}.
+     */
     public void useProgram() {
         glUseProgram( getProgram() );
 

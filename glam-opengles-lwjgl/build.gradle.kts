@@ -6,9 +6,11 @@ java {
     targetCompatibility = JavaVersion.VERSION_11
 }
 
-
 dependencies {
-    implementation(platform("org.lwjgl:lwjgl-bom:3.3.6"))
+    // The common base of every glam-* provider: canonical GLConstants/GLErrors.
+    api(project(":glam-constants"))
+
+    implementation(platform(libs.lwjgl.bom))
 
     implementation("org.lwjgl", "lwjgl")
     implementation("org.lwjgl", "lwjgl-opengles")

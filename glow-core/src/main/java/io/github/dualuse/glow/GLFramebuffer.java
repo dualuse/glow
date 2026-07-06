@@ -4,6 +4,15 @@ import static io.github.dualuse.glow.GLMethods.*;
 import static io.github.dualuse.glow.GLConstants.*;
 import static io.github.dualuse.glow.GLErrors.*;
 
+/**
+ * A wrapped OpenGL framebuffer object (FBO). Attachments
+ * ({@link #framebufferTexture2D}, {@link #framebufferRenderbuffer}) and completeness checks
+ * ({@link #assertComplete}, {@link #requireComplete}) are recorded on {@link GLObject}'s deferred
+ * queue and applied when the FBO is bound via {@link #bindFramebuffer(Target)}.
+ * <p>
+ * To render back to the window, bind the default framebuffer directly with raw GL
+ * ({@code glBindFramebuffer(GL_FRAMEBUFFER, 0)}) — Glow does not hide that from you.
+ */
 public class GLFramebuffer extends GLObject {
 	public GLFramebuffer() { }
 	public GLFramebuffer(GLFramebuffer that) { super(that); }
@@ -25,21 +34,37 @@ public class GLFramebuffer extends GLObject {
         COLOR_ATTACHMENT6(GL_COLOR_ATTACHMENT6),
         COLOR_ATTACHMENT7(GL_COLOR_ATTACHMENT7),
 
-        DEPTH_STENCIL_ATTACHMENT(GL_STENCIL_ATTACHMENT),
-        DEPTH_ATTACHMENT(GL_DEPTH_ATTACHMENT);
+        DEPTH_ATTACHMENT(GL_DEPTH_ATTACHMENT),
+        STENCIL_ATTACHMENT(GL_STENCIL_ATTACHMENT),
+        DEPTH_STENCIL_ATTACHMENT(GL_DEPTH_STENCIL_ATTACHMENT);
         final public int attachment;
 
         public Attachment plus(int offset) { return Attachment.values()[ordinal()+offset]; }
         Attachment(int attachmentConstant) { this.attachment = attachmentConstant; }
     }
 
+	/**
+	 * Attaches a renderbuffer. At flush the renderbuffer's own pending description (its storage) is
+	 * applied first — which binds it to {@code GL_RENDERBUFFER} and leaves it bound, exactly as the
+	 * raw-GL sequence you would have written by hand.
+	 */
 	public GLFramebuffer framebufferRenderbuffer(Attachment a, GLRenderbuffer buffer) {
-		return enqueue(target -> glFramebufferRenderbuffer(target, a.attachment, (GL_RENDERBUFFER), buffer.get()));
+		return enqueue(target -> {
+			buffer.bindRenderbuffer(); // apply pending renderbufferStorage before attaching
+			glFramebufferRenderbuffer(target, a.attachment, (GL_RENDERBUFFER), buffer.get());
+		});
 	}
 
+	/**
+	 * Attaches one texture level. At flush the texture's own pending description (storage,
+	 * parameters) is applied first — which binds it to {@code t} and leaves it bound, exactly as
+	 * the raw-GL sequence you would have written by hand.
+	 */
 	public GLFramebuffer framebufferTexture2D(Attachment a, GLTexture.Target t, GLTexture texture, int level) {
-        return enqueue(fbTarget -> glFramebufferTexture2D(fbTarget, a.attachment, t.target, texture.get(), level) );
-//		return enqueue(fbTarget -> texture.bind(t.target, ()->glFramebufferTexture2D(fbTarget, a.attachment, t.target, texture.get(), level) )); // the texture doesn't need to be bound when attached to a framebuffer
+        return enqueue(fbTarget -> {
+            texture.bindTexture(t); // apply pending texImage2D/texStorage2D so the attachment has storage
+            glFramebufferTexture2D(fbTarget, a.attachment, t.target, texture.get(), level);
+        });
 	}
 
     public GLFramebuffer assertComplete() {
@@ -52,8 +77,9 @@ public class GLFramebuffer extends GLObject {
         return this;
     }
 
+    /** Binds this framebuffer to the given target and applies all pending updates (leaves it bound). */
     public GLFramebuffer bindFramebuffer(Target t) {
-		bind(t.target); return this;
+		blush(t.target); return this;
 	}
 
     public static enum Target {

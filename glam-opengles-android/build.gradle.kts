@@ -7,9 +7,9 @@ android {
     compileSdk = 36
 
     defaultConfig {
-        minSdk = 34
+        // GLES 3.0 (glTexStorage2D, VAOs) is available from API 18; keep reach wide.
+        minSdk = 24
 
-        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         consumerProguardFiles("consumer-rules.pro")
     }
 
@@ -29,10 +29,7 @@ android {
 }
 
 dependencies {
-
-    implementation(libs.appcompat)
-    implementation(libs.material)
-    testImplementation(libs.junit)
-    androidTestImplementation(libs.ext.junit)
-    androidTestImplementation(libs.espresso.core)
+    // The common base of every glam-* provider: canonical GLConstants/GLErrors.
+    // A plain java-library project — AGP consumes its Java 11 bytecode directly.
+    api(project(":glam-constants"))
 }

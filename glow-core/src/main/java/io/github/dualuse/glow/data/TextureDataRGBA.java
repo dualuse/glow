@@ -1,35 +1,45 @@
 package io.github.dualuse.glow.data;
 
+import io.github.dualuse.glow.model.ComponentType;
+import io.github.dualuse.glow.model.PixelType;
+
 import java.nio.ByteBuffer;
 
-import static io.github.dualuse.glow.GLConstants.GL_RGBA;
-import static io.github.dualuse.glow.GLConstants.GL_UNSIGNED_BYTE;
-
+/**
+ * A {@link TextureSource} over a plain {@code int[]} of packed RGBA pixels (one {@code int} per
+ * pixel), with an arbitrary {@code offset} into the array and a {@code scan} (row-to-row distance
+ * in pixels) — the same addressing scheme as {@code java.awt.image.BufferedImage} rasters, so an
+ * image's backing array can be wrapped without copying.
+ */
 public class TextureDataRGBA extends TextureData {
 
 	public final int rgba[];
 	public final int offset, scan;
 
 	public TextureDataRGBA(int textureWidth, int textureHeight, int rgba[], int textureOffset, int textureScan) {
-		super(textureWidth, textureHeight, 32, GL_RGBA, GL_UNSIGNED_BYTE);
+		super(textureWidth, textureHeight, Integer.BYTES, PixelType.RGBA, ComponentType.UNSIGNED_BYTE);
 
 		this.rgba = rgba;
 		this.offset = textureOffset;
 		this.scan = textureScan;
 	}
 
+	@Override public int getScanlineStride() { return scan * Integer.BYTES; }
+
 	public ByteBuffer grab(int startX, int startY, int width, int height, ByteBuffer buffer, int bytesPerLine) {
-		int o = startX + startY * this.height + this.offset;
-		if (this.width == width && this.scan * 4 == bytesPerLine)
-			buffer.asIntBuffer().put(rgba, this.offset, this.scan * height);
+		final int start = buffer.position();
+		int o = startX + startY * this.scan + this.offset;
+
+		if (this.scan == this.width && this.width == width && width * Integer.BYTES == bytesPerLine)
+			buffer.asIntBuffer().put(rgba, o, width * height); // contiguous rows: one bulk copy
 		else
-			for (int y = 0, p = buffer.position(); y < height; y++, o += this.scan, p += bytesPerLine) {
+			for (int y = 0, p = start; y < height; y++, o += this.scan, p += bytesPerLine) {
 				buffer.position(p);
 				buffer.asIntBuffer().put(rgba, o, width);
 			}
 
-		buffer.position(buffer.position()+height*bytesPerLine);
+		buffer.position(start + height * bytesPerLine);
 		return buffer;
 	}
-	
+
 }

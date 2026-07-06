@@ -1,6 +1,12 @@
 package io.github.dualuse.glow.model;
 
 
+/**
+ * Type-safe GL <em>internal</em> (sized) texture/renderbuffer formats — the GPU-side storage layout
+ * (e.g. {@code RGBA8}, {@code DEPTH_COMPONENT24}, {@code RGBA32F}). Each constant carries the raw GL
+ * enum in {@link #value}. Contrast with {@link PixelType} (the client-data channel layout) and
+ * {@link ComponentType} (the client-data component type).
+ */
 public enum StorageType {
     // Color formats
     RGBA8(0x8058),

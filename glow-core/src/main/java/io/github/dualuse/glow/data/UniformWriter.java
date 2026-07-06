@@ -8,6 +8,13 @@ import static io.github.dualuse.glow.GLMethods.glUniform4f;
 import static io.github.dualuse.glow.GLMethods.glUniformMatrix3fv;
 import static io.github.dualuse.glow.GLMethods.glUniformMatrix4fv;
 
+/**
+ * The set-a-uniform half of a uniform handle, factored out so the {@code uniform*} surface can be
+ * shared. Every method is a direct {@code glUniform*} passthrough on the {@link #getLocation()
+ * location} supplied by the subclass ({@code GLUniform}); there is no type checking or value
+ * caching — writing to an unresolved/inactive location ({@code -1}) is a silent no-op, exactly as
+ * in raw GL. A small {@link Matrix} adapter is provided for convenience.
+ */
 public abstract class UniformWriter {
     protected abstract int getLocation();
 
