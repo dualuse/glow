@@ -25,6 +25,7 @@ closed. What exists now, all verified:
 | **Demos** | All scenes live in the backend-agnostic `glow-scenes` module (the *what*); eight desktop shells (GLFW ×6, Swing, SWT — the *where*), each verified with real window runs; `-Pframes=N` auto-close for scripted runs. |
 | **Android** | `glow-app` APK builds and draws the `glow-scenes` classes — identical to what the desktop demos draw — over `glam-opengles-android` on a `GLSurfaceView`. |
 | **CI** | GitHub Actions: Linux (xvfb) + macOS, running parity, unit tests, Android assembly, and the pixel-probe verifier. |
+| **Docs** | Didactic root README (USP → examples → project setup → design/classes → modules), per-module READMEs for all ten modules, and Javadoc across the public API. |
 
 Build: Gradle 8.14.3 (Java 24-compatible), Java 11 bytecode, LWJGL 3.3.6, AGP 8.11.
 
@@ -56,7 +57,8 @@ test*, and pixel-verified CI.
 - **UBOs, instancing, transform feedback, samplers objects** — beyond the bread-and-butter remit;
   add only when a real use asks for it (raw GL interop covers the exotic meanwhile).
 - **Maven Central publishing** — coordinates, signing, `maven-publish` wiring; and a license
-  decision (ancestor `dualuse/glow` was LGPL v3).
+  decision (ancestor `dualuse/glow` was LGPL v3). Until then the README documents consumption as
+  a Gradle included build.
 - **Windows CI leg** — the demo/verify path is OS-parameterized already; add a `windows-latest`
   job when needed.
 - **glow-app on-device test** — the APK builds in CI; an emulator instrumentation run would close

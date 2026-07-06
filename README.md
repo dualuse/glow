@@ -3,339 +3,296 @@
 > A thin, honest, object-oriented skin over OpenGL for developers who **think in OpenGL**
 > and have no intention of stopping.
 
-Glow is not a rendering engine, a scene graph, or a "modern graphics abstraction." It is a
-small set of **object wrappers** around the OpenGL objects you already know — shaders,
-programs, uniforms, attributes, textures, framebuffers, renderbuffers, vertex data — designed
-so that a seasoned OpenGL programmer can read the code, recognise every call, and start typing
-without learning a new mental model.
+If [`java.awt.Graphics2D`](https://docs.oracle.com/javase/8/docs/api/java/awt/Graphics2D.html) is
+the vector-graphics API a Java developer reaches for *by reflex*, Glow wants to be that for
+OpenGL: comfortable, inline, unsurprising. It is **not** a rendering engine, a scene graph, or a
+"modern graphics abstraction" — it is a small set of object wrappers around the GL objects you
+already know, plus exactly the boilerplate-killers that make hand-written GL pleasant.
 
-If [`java.awt.Graphics2D`](https://docs.oracle.com/javase/8/docs/api/java/awt/Graphics2D.html)
-is the vector-graphics API a Java developer reaches for *by reflex*, Glow wants to be that for
-OpenGL: comfortable, inline, unsurprising.
+**What makes Glow different:**
 
----
-
-## Philosophy
-
-Glow is the latest in a long line of attempts (see [Heritage](#heritage)) to answer one
-question: **how much abstraction is exactly the right amount for a hand-written OpenGL codebase?**
-
-Every previous attempt eventually reached for cleverness — reflection that bound GLSL variables
-to Java fields, change-counters that recompiled shaders "automatically," global uniform buses
-that wired themselves into any program by name, introspection that resolved everything for you.
-All of it *worked*. All of it also became the ceiling: the point past which the library was hard
-to reason about, hard to extend, and hard to trust. One commit in the production ancestor says
-it best:
-
-> `removed GLVertexAttribLabel, too much magic.`
-
-That line is the seed of this project. Glow is the deliberate distillation of a decade of
-hard-won lessons into a set of rules:
-
-### 1. Wrap the bread and butter, not all of OpenGL
-The goal is **not** to capture, wrap, and expose the entire OpenGL surface. It is to give
-idiomatic, object-shaped access to the handful of concepts you use in every single program —
-roughly the GL 2.x VBO / GL 3.x VAO era of "just draw something." Anything exotic, you reach for
-raw GL. That's a feature, not a gap.
-
-### 2. Syntactic sugar, no hidden magic
-Glow adds **fluency**, not **behaviour**. There is no reflection, no annotation processing, no
-code generation, no automatic global state you didn't ask for. When something surprising *would*
-have to happen — such as saving and restoring a binding to sneak an update in behind your back —
-Glow makes it **explicit and opt-in**, never the silent default. You should never be surprised by
-a `glGet*`, a state save/restore, or a recompile you didn't request.
-
-### 3. Bind semantics are OpenGL's semantics
-`object.bind(target)` binds the object to the target and **leaves it bound** — exactly like
-`glBind*`. It does not politely restore what was there before. If you want the save-and-restore
-dance, there is an explicit variant for it, and you can see it in the code. The default matches
-the machine you already have in your head.
-
-### 4. Intertwine gracefully with bare OpenGL
-Glow objects are just wrappers around GL names (`int`s). You can drop down to raw
-`glClear`, `glViewport`, `glDrawArrays`, or even `glBegin`/`glEnd` at any point, mix them freely
-with Glow objects, and nothing breaks — because Glow never assumed it owned the state machine.
-Every example below mixes Glow with raw GL on purpose.
-
-### 5. Familiar vocabulary, minimum overhead
-Methods keep their OpenGL names (`texParameter`, `texImage2D`, `useProgram`, `bindFramebuffer`).
-The wrappers compile down to the same GL calls you would have written by hand — the abstraction is
-static and near-zero-cost, not a virtual pipeline. Glow is a **home for inline graphics coding**,
-not a performance-first re-imagining of the GPU.
-
-The one thing Glow *does* add on top of thin wrapping is the piece that its production ancestor
-proved genuinely worth having: **bandwidth-throttled, resumable texture streaming** (see
-[`GLTexture`](glow-core/src/main/java/io/github/dualuse/glow/GLTexture.java) and
-[`FlowControl`](glow-core/src/main/java/io/github/dualuse/glow/data/FlowControl.java)). Even that
-is transparent: it schedules its remaining work back onto the same deferred queue every other
-update uses.
+* **Your GL knowledge transfers 1:1.** Methods keep their OpenGL names (`texImage2D`,
+  `useProgram`, `bindFramebuffer`), binds *leave things bound* like `glBind*` does, and raw GL
+  calls mix in freely — Glow never assumes it owns the state machine.
+* **No hidden magic — provably.** No reflection, no annotations, no state save/restore behind
+  your back, no automatic recompiles. GL is touched at exactly one kind of moment: an explicit
+  bind/use/draw. This isn't a slogan; it's [a test](glow-core/src/test/java/io/github/dualuse/glow/DeferralContractTest.java).
+* **Describe now, render later.** Objects are fully describable *before any GL context exists* —
+  configuration is recorded and replayed on first bind. No init-ordering ceremony.
+* **The boilerplate is gone, not abstracted.** Interleaved vertex layouts are *inferred from your
+  writes*. Index types are chosen automatically. Big textures stream in under a byte budget
+  without stalling a frame.
+* **One codebase — desktop GL, GLES, Android.** The same static-call surface compiles against a
+  contract and runs against whichever backend is on the classpath. Zero dispatch cost, zero
+  `#ifdef`s.
 
 ---
 
-## The Design Idea
-
-Two ideas carry the whole library.
-
-### A. The `glam` / `glow` split — model vs. wrappers
-
-The project is split into two conceptual layers, made visible by the module prefix:
-
-```
-glam-*   →  "GL Abstract Model" — the low-level, backend-specific GL binding
-glow-*   →  "GL Object Wrappers" — the high-level, backend-agnostic OO layer
-```
-
-* **`glam-*`** modules each publish the *same* class surface —
-  `io.github.dualuse.glow.GLMethods`, `GLConstants`, `GLErrors` — but backed by a different GL
-  provider: desktop OpenGL via LWJGL, OpenGL ES via LWJGL, OpenGL ES via Android, and a `dummy`
-  reference that just throws. It is a **compile-time-swappable static facade**: plain
-  `static` methods, resolved on the classpath, with no interface dispatch and no per-call cost.
-* **`glow-core`** compiles against `glam-dummy` as a `compileOnly` dependency — it depends on the
-  *contract*, never on a concrete backend. At runtime you put exactly one real `glam-*` provider
-  on the classpath and the identical calls light up.
-
-The result: one clean OO layer that runs on desktop GL, GLES, or Android **without a single
-`#ifdef`, wrapper interface, or runtime branch.** The `glam-` prefix exists purely to visually
-fence the low-level bindings off from the high-level `glow` code — the wordplay *is* the
-architecture.
-
-### B. The deferred update queue — describe now, apply on bind
-
-Every managed GL object extends
-[`GLObject`](glow-core/src/main/java/io/github/dualuse/glow/GLObject.java), whose core is a queue
-of pending mutations:
-
-```java
-private IntConsumer updates = NOP;
-
-protected <T> T enqueue(IntConsumer next) {   // record intent, return this for chaining
-    updates = updates.andThen(next);
-    return (T) this;
-}
-```
-
-Configuration calls (`texParameter`, `texImage2D`, `framebufferTexture2D`, …) do **not** touch
-OpenGL. They *record* a lambda that takes the bind **target** and is replayed later, when the
-object is bound and `flush()`ed. This buys three things — none of them magic:
-
-1. **Context-free construction.** You can describe a whole texture or framebuffer before any GL
-   context exists; the GL calls happen the first time you bind it.
-2. **Lazy allocation.** The GL name (`glGen*`) is created on first use (`get()`), not at
-   construction.
-3. **A single, well-defined moment where GL work happens** — the bind/flush — so there is no
-   spooky action at a distance.
-
-This is the honest core of every Glow object. It is the same idea, stripped of the change-counters
-and introspection that made earlier generations opaque.
-
----
-
-## Show me the code
-
-> These snippets are written against the current API, entirely through the GLAM surface
-> (`import static io.github.dualuse.glow.GLMethods.*` / `GLConstants.*`) — the same code runs on
-> desktop GL, GLES, and Android unchanged. Everything stays plain static GL calls underneath, so
-> raw platform bindings (`org.lwjgl.opengl.*`, `android.opengl.*`) mix in freely whenever you need
-> something beyond the bread-and-butter contract.
-
-### A hello-triangle
+## Sixty seconds of Glow
 
 ```java
 import io.github.dualuse.glow.*;
-import static io.github.dualuse.glow.GLMethods.*;    // the GLAM contract: glClear, GL_TRIANGLES, ...
-import static io.github.dualuse.glow.GLConstants.*;
+import static io.github.dualuse.glow.GLMethods.*;    // glClear, glViewport, ...
+import static io.github.dualuse.glow.GLConstants.*;  // GL_TRIANGLES, GL_VERTEX_SHADER, ...
 
-// --- build once (no GL context required until first use) ---
+// --- describe once — no GL context needed yet ---
 GLProgram program = new GLProgram(
     new GLShader(GL_VERTEX_SHADER,
+        "uniform float angle;" +
         "attribute vec2 position;" +
         "attribute vec3 color;" +
         "varying   vec3 v_color;" +
         "void main() {" +
-        "  v_color     = color;" +
-        "  gl_Position = vec4(position, 0.0, 1.0);" +
+        "  v_color = color;" +
+        "  float c = cos(angle), s = sin(angle);" +
+        "  gl_Position = vec4(mat2(c, s, -s, c) * position, 0.0, 1.0);" +
         "}"),
     new GLShader(GL_FRAGMENT_SHADER,
         "varying vec3 v_color;" +
         "void main() { gl_FragColor = vec4(v_color, 1.0); }")
 );
 
-GLAttrib position = program.getAttrib("position");   // handle; location resolves on first use
+GLUniform angle   = program.getUniform("angle");     // handles; locations resolve on first use
+GLAttrib position = program.getAttrib("position");
 GLAttrib color    = program.getAttrib("color");
 
-VertexData triangle = new VertexData(GL_TRIANGLES)
-    .attrib2f(position, -0.6, -0.6).attrib3f(color, 1, 0, 0)
-    .attrib2f(position,  0.6, -0.6).attrib3f(color, 0, 1, 0)
-    .attrib2f(position,  0.0,  0.6).attrib3f(color, 0, 0, 1);
+VertexData triangle = new VertexData(GL_TRIANGLES)   // layout inferred from the writes
+    .attrib2f(position, -0.6, -0.5).attrib3f(color, 1, 0, 0)
+    .attrib2f(position,  0.6, -0.5).attrib3f(color, 0, 1, 0)
+    .attrib2f(position,  0.0,  0.7).attrib3f(color, 0, 0, 1);
 
-// --- per frame (on the GL thread) ---
+// --- per frame, on the GL thread ---
 glClear(GL_COLOR_BUFFER_BIT);
-program.useProgram();                    // lazily compiles, links, resolves attrib locations
-triangle.drawArrays();                   // enables pointers, glDrawArrays, disables — then done
+program.useProgram();               // lazily compiles, links, resolves the handles
+angle.uniform1f((float) seconds);
+triangle.drawArrays();              // enables pointers, glDrawArrays, disables — done
 ```
 
-Note the shape: **build declaratively, draw imperatively.** `VertexData` records interleaved
-attribute data into one growing native buffer and **infers stride/offset/type from the calls
-themselves** — the immediate-mode feel an old-school GL programmer expects, minus the boilerplate.
+Every call above is recognizable GL — just without the buffer arithmetic, the location
+bookkeeping, and the "did I compile that shader yet?" dance. This exact scene is
+[`SpinningTriangle`](glow-scenes/src/main/java/io/github/dualuse/glow/scenes/SpinningTriangle.java),
+runnable with `./gradlew :glow-demo:runHelloTriangle`.
 
-### The same triangle, core-profile style (VBO + VAO)
+## The same ideas, a few steps up
 
-When you need GL 3.x core, the *same recording* uploads into a `GLBuffer` and wires a real vertex
-array object — no re-specification, the inferred layout carries over:
+**A texture, described declaratively.** Configuration calls are *recorded*, not executed — they
+run when the texture is first bound, in order:
 
 ```java
-GLBuffer      vbo = new GLBuffer().bufferData(triangle, GLBuffer.Usage.STATIC_DRAW);
-GLVertexArray vao = new GLVertexArray(vbo, triangle);   // captures pointers from the layout
+GLTexture checkerboard = new GLTexture()
+    .texParameter(GL_TEXTURE_MIN_FILTER, GL_LINEAR)   // recorded...
+    .texParameter(GL_TEXTURE_MAG_FILTER, GL_LINEAR)   // recorded...
+    .texImage2D(0, StorageType.RGBA8,                 // recorded...
+        new TextureDataRGBA(size, size, pixels, 0, size));
 
-// per frame:
-program.useProgram();                    // (locations must be resolved before the VAO's first bind
-vao.drawArrays(GL_TRIANGLES);            //  — exactly the ordering raw GL demands; Glow won't reorder)
+// later, in the render loop:
+checkerboard.bindTexture(GLTexture.Target.TEXTURE_2D); // binds, then applies all of the above
 ```
 
-### Indexed faces
+**A 16 MB texture that doesn't stall your frame.** Give it a byte budget and each bind uploads
+only what the budget allows, automatically rescheduling the rest:
+
+```java
+GLTexture huge = new GLTexture()
+    .setFlow(new FlowControl.Bandwidth(2 * 1024 * 1024))   // 2 MB/s — opt-in, visible
+    .texImage2D(0, StorageType.RGBA8, sixteenMegabytesOfPixels);
+// every bindTexture() moves one slice; the image sweeps in while you keep rendering
+```
+
+**Indexed faces without index bookkeeping.** `quad()` expands to triangles; the index type
+(`GL_UNSIGNED_SHORT` vs `GL_UNSIGNED_INT`) picks itself from the largest index:
 
 ```java
 ElementData faces = new ElementData()
-    .quad(0, 1, 2, 3)                    // -> 0,1,2  0,2,3
-    .polygon(4, 5, 6, 7, 8);             // convex rim -> triangle fan, flattened
+    .quad(0, 2, 3, 1).quad(4, 5, 7, 6)     // six cube faces...
+    .quad(0, 4, 6, 2).quad(1, 3, 7, 5)
+    .quad(0, 1, 5, 4).quad(2, 6, 7, 3);
 
-vertices.drawElements(GL_TRIANGLES, faces);              // client memory, GL 2.x style
-// — or, core-profile: upload and capture into the VAO
-GLBuffer ebo = new GLBuffer().bufferData(faces, GLBuffer.Usage.STATIC_DRAW);
-vao.elementArrayBuffer(ebo, faces).drawElements(GL_TRIANGLES);
+corners.drawElements(GL_TRIANGLES, faces);  // client-side, GL 2.x style
 ```
 
-The index type (`GL_UNSIGNED_SHORT` vs `GL_UNSIGNED_INT`) is chosen automatically from the largest
-recorded index — the one bookkeeping detail nobody enjoys.
-
-### A uniform
+**The same recording, core-profile style.** A `VertexData` doubles as the source for real VBOs
+and VAOs — no re-specification, the inferred layout carries over:
 
 ```java
-GLUniform mvp = program.getUniform("modelViewProjection");
-// ...
-program.useProgram();
-mvp.uniformMatrix4fv(1, false, matrix16);   // plain glUniformMatrix4fv, nothing hidden
+GLBuffer      vbo = new GLBuffer().bufferData(triangle, GLBuffer.Usage.STATIC_DRAW);
+GLVertexArray vao = new GLVertexArray(vbo, triangle);  // pointers captured from the layout
+
+program.useProgram();            // locations must resolve before the VAO's first bind —
+vao.drawArrays(GL_TRIANGLES);    // exactly the ordering raw GL demands; Glow won't reorder
 ```
 
-### A texture (with deferred configuration)
+**Render-to-texture, no surprises.** Attachments and the completeness check are recorded and run
+on the FBO's first bind; returning to the window is plain GL because Glow doesn't hide it:
 
 ```java
-import io.github.dualuse.glow.GLTexture;
-import io.github.dualuse.glow.GLTexture.Target;
-import io.github.dualuse.glow.model.StorageType;
-import static io.github.dualuse.glow.GLConstants.*;   // GL_TEXTURE_MIN_FILTER, GL_LINEAR, ...
-
-TextureSource pixels = /* e.g. a TextureDataRGBA, a decoded image, a stream */;
-
-GLTexture texture = new GLTexture()
-    .texParameter(GL_TEXTURE_MIN_FILTER, GL_LINEAR)   // recorded, not executed
-    .texParameter(GL_TEXTURE_MAG_FILTER, GL_LINEAR)
-    .texImage2D(0, StorageType.RGBA8, pixels);        // recorded, not executed
-
-// later, on the GL thread — this is where all of the above actually happens:
-texture.bindTexture(Target.TEXTURE_2D);               // binds, then flushes the queue
-```
-
-### Render-to-texture with a framebuffer
-
-```java
-import io.github.dualuse.glow.GLFramebuffer;
-import io.github.dualuse.glow.GLTexture;
-import io.github.dualuse.glow.model.StorageType;
-import static io.github.dualuse.glow.GLMethods.*;     // glViewport, glBindFramebuffer, ...
-import static io.github.dualuse.glow.GLConstants.*;
-
-GLTexture color = new GLTexture()
-    .texStorage2D(1, StorageType.RGBA8, 512, 512);
-
 GLFramebuffer fbo = new GLFramebuffer()
     .framebufferTexture2D(GLFramebuffer.Attachment.COLOR_ATTACHMENT0,
                           GLTexture.Target.TEXTURE_2D, color, 0)
-    .requireComplete();                        // throws if the FBO is not framebuffer-complete
+    .requireComplete();                        // throws unless framebuffer-complete
 
 fbo.bindFramebuffer(GLFramebuffer.Target.FRAMEBUFFER);
-glViewport(0, 0, 512, 512);
 // ... draw into the texture ...
-
-glBindFramebuffer(GL_FRAMEBUFFER, 0);          // back to the window — plain GL, nothing hidden
-color.bindTexture(GLTexture.Target.TEXTURE_2D);
-// ... draw using the rendered texture ...
+glBindFramebuffer(GL_FRAMEBUFFER, 0);          // back to the window — nothing hidden
 ```
 
-### Bandwidth-throttled texture streaming
+Each of these is a runnable scene in [`glow-scenes`](glow-scenes/) with a windowed demo in
+[`glow-demo`](glow-demo/) — see [Demos](#demos--scenes) below.
 
-The one non-trivial behaviour Glow keeps from its production heritage: `GLTexture` uploads a large
-image a slice at a time, so a big asset (a map tile, a video frame) never stalls the render loop.
-When the per-frame byte budget runs out, the remainder is simply re-`enqueue`d and finishes on the
-next bind — see
-[`GLTexture.texImage2D`](glow-core/src/main/java/io/github/dualuse/glow/GLTexture.java) and the
-[`FlowControl`](glow-core/src/main/java/io/github/dualuse/glow/data/FlowControl.java) strategies
-(`Limit`, `Gate`, `Bandwidth`).
+---
+
+## Using Glow in your project
+
+Glow is two dependencies: the wrapper library, and **one** GL provider for your platform.
+
+| You are building | Depend on |
+|---|---|
+| a desktop app (LWJGL, OpenGL) | `glow-core` + `glam-opengl-lwjgl` |
+| a desktop app (LWJGL, OpenGL ES) | `glow-core` + `glam-opengles-lwjgl` |
+| an Android app | `glow-core` + `glam-opengles-android` |
+| a platform-independent library of rendering code | `glow-core` only (compile against `glam-dummy`) |
+
+Glow is not yet on Maven Central (see [plan.md](plan.md)); until then, consume it as a
+[Gradle included build](https://docs.gradle.org/current/userguide/composite_builds.html):
+
+```kotlin
+// settings.gradle.kts of YOUR project
+includeBuild("path/to/Glow")
+
+// build.gradle.kts
+dependencies {
+    implementation("glow:glow-core")
+    runtimeOnly("glow:glam-opengl-lwjgl")   // or your platform's provider
+}
+```
+
+Three things Glow deliberately does **not** do for you (they belong to your platform layer):
+
+1. **Windows and contexts.** Bring your own — GLFW, `AWTGLCanvas` (lwjgl3-awt), SWT `GLCanvas`,
+   Android `GLSurfaceView`. The [`glow-demo`](glow-demo/) shells show a working pattern for each.
+2. **The GL thread.** Construct Glow objects anywhere (they're context-free until first use), but
+   bind/use/draw on the thread that owns the current context — the same rule as raw GL.
+3. **Exotic GL.** The wrapped surface is the bread-and-butter ~GL 2.x/3.x set. For anything
+   beyond it, call your platform binding directly, right next to Glow code — that's a supported
+   style, not a workaround.
+
+---
+
+## The design — and why it looks like this
+
+Glow is the latest of several attempts (see [Heritage](#heritage)) at the question: **how much
+abstraction is exactly right for hand-written OpenGL?** Its ancestors reached for cleverness —
+reflective GLSL binding, change-counter auto-recompiles, global uniform buses — and every one of
+those features eventually made the library hard to trust. One commit in the production ancestor
+says it best:
+
+> `removed GLVertexAttribLabel, too much magic.`
+
+Glow distills what survived into rules, and one mechanism.
+
+### The rules
+
+1. **Wrap the bread and butter, not all of OpenGL.** Idiomatic access to what you use in every
+   program; raw GL for the exotic. Coverage is earned by need.
+2. **Syntactic sugar, no hidden behaviour.** Nothing surprising happens implicitly; anything
+   surprising (a `glGet`, a save/restore) is explicit, named, and opt-in.
+3. **Bind means bind.** `bindTexture(...)` binds and *leaves bound*, exactly like `glBindTexture`.
+   No polite restore. The state machine in your head remains correct.
+4. **Intertwine gracefully with bare OpenGL.** Glow objects wrap GL names (`int`s); mixing raw
+   calls between Glow calls is the intended style.
+5. **Familiar vocabulary, minimum overhead.** GL method names, static calls that compile down to
+   what you'd have written by hand — not a virtual pipeline.
+
+### The mechanism: describe now, apply on bind
+
+Every managed object extends [`GLObject`](glow-core/src/main/java/io/github/dualuse/glow/GLObject.java),
+which owns two things: a lazily generated GL name, and a queue of recorded mutations.
 
 ```java
-GLTexture texture = new GLTexture()
-    .setFlow(new FlowControl.Bandwidth(16 * 1024 * 1024))   // ~16 MB/s upload budget, opt-in
-    .texImage2D(0, StorageType.RGBA8, hugeSource);
-// each bindTexture() then uploads only what the budget allows and reschedules the rest —
-// see StreamingTextureDemo for it happening on screen.
+protected <T> T enqueue(IntConsumer next) {   // configuration methods record intent...
+    updates = updates.andThen(next);
+    return (T) this;                          // ...and chain
+}
 ```
+
+Configuration (`texParameter`, `bufferData`, `framebufferTexture2D`, ...) **records**; the public
+`bind*()` methods bind and **replay** the queue against the bound target. That single idea buys
+context-free construction, lazy allocation, and one well-defined moment where GL work happens —
+and it is the entire trick. There are no change counters, no dirty flags, no introspection.
+The streaming engine rides the same queue: an upload that exhausts its
+[`FlowControl`](glow-core/src/main/java/io/github/dualuse/glow/data/FlowControl.java) budget
+re-enqueues its own remainder.
+
+### The classes at a glance
+
+| GL concept | Glow class | The one thing to know |
+|---|---|---|
+| shader | [`GLShader`](glow-core/src/main/java/io/github/dualuse/glow/GLShader.java) | an immutable value: stage + source; compiled by the program |
+| program | [`GLProgram`](glow-core/src/main/java/io/github/dualuse/glow/GLProgram.java) | `useProgram()` lazily compiles, links, and resolves handles |
+| uniform | [`GLUniform`](glow-core/src/main/java/io/github/dualuse/glow/GLUniform.java) | a named handle; setters are raw `glUniform*`, unresolved = silent no-op |
+| vertex attribute | [`GLAttrib`](glow-core/src/main/java/io/github/dualuse/glow/GLAttrib.java) | a named handle; feeds the recorders' layout |
+| texture | [`GLTexture`](glow-core/src/main/java/io/github/dualuse/glow/GLTexture.java) | deferred params/uploads + opt-in `setFlow` streaming |
+| framebuffer | [`GLFramebuffer`](glow-core/src/main/java/io/github/dualuse/glow/GLFramebuffer.java) | deferred attachments; attaching flushes the attachee's storage |
+| renderbuffer | [`GLRenderbuffer`](glow-core/src/main/java/io/github/dualuse/glow/GLRenderbuffer.java) | deferred storage, incl. multisample |
+| buffer object (VBO) | [`GLBuffer`](glow-core/src/main/java/io/github/dualuse/glow/GLBuffer.java) | deferred `bufferData` from raw bytes or recorders |
+| vertex array object | [`GLVertexArray`](glow-core/src/main/java/io/github/dualuse/glow/GLVertexArray.java) | a true VAO; captures pointers from a recorded layout |
+| — vertex recording | [`VertexData`](glow-core/src/main/java/io/github/dualuse/glow/VertexData.java) | fluent typed writes, **layout inferred**; draws client-side *or* feeds VBO/VAO |
+| — index recording | [`ElementData`](glow-core/src/main/java/io/github/dualuse/glow/ElementData.java) | `face/quad/polygon` sugar, automatic index type |
+| — data traits | [`data/`](glow-core/src/main/java/io/github/dualuse/glow/data/) | `TextureSource`, `VertexSource`, `ElementSource`, `FlowControl`, writer traits |
+| — typed enums | [`model/`](glow-core/src/main/java/io/github/dualuse/glow/model/) | `StorageType`, `PixelType`, `ComponentType` — GL-named, raw value carried |
+
+The full tour — lifecycle, threading, and how the pieces compose — is in
+**[glow-core/README.md](glow-core/README.md)**.
 
 ---
 
-## Architecture at a glance
+## Project structure
+
+Two prefixes, two layers — the wordplay *is* the architecture:
 
 ```
-Glow (root Gradle build)
-│
-├── glam-constants             # THE constants: GLConstants/GLErrors — the common base project
-│                           #   every glam provider depends on (api). One definition, no drift.
-├── glam-dummy              # the CONTRACT: the full GLMethods surface, throwing.
-│                           #   glow-core compiles against this (compileOnly).
-├── glam-opengl-lwjgl       # provider: desktop OpenGL   via LWJGL  (GL 2.1 … core profiles)
-├── glam-opengles-lwjgl     # provider: OpenGL ES        via LWJGL
-├── glam-opengles-android   # provider: OpenGL ES        via Android (GLES20/GLES30)
-│                           #   parity with the contract is enforced by `checkGlamParity`.
-│
-├── glow-core               # the library: the GL Object Wrappers
-│   └── io.github.dualuse.glow
-│       ├── GLObject         # deferred-update base (enqueue / bind / flush / lazy get)
-│       ├── GLShader         # a shader: type + source
-│       ├── GLProgram        # a set of shaders; lazy compile+link; resolves Inputs on use
-│       ├── GLUniform        # a named uniform handle (a GLProgram.Input)
-│       ├── GLAttrib         # a named attribute handle (a GLProgram.Input)
-│       ├── GLTexture        # texture + FlowControl streaming upload engine (setFlow)
-│       ├── GLFramebuffer    # FBO with enqueued attachments + completeness checks
-│       ├── GLRenderbuffer   # renderbuffer storage
-│       ├── GLBuffer         # VBO: deferred bufferData/bufferSubData from raw bytes or recorders
-│       ├── GLVertexArray    # true VAO: captures attrib pointers + element binding on first bind
-│       ├── VertexData       # fluent vertex recorder with layout inference (client draw OR VBO source)
-│       ├── ElementData      # fluent index recorder: face/quad/polygon, auto short/int selection
-│       ├── data/            # TextureSource, FlowControl, VertexWriter, IndexWriter,
-│       │                    #   VertexSource, ElementSource, UniformWriter, ...
-│       └── model/           # StorageType, PixelType, ComponentType — typed GL enums
-│
-├── glow-scenes             # the scenes: WHAT to draw, zero platform code — desktop and Android
-│                           #   draw these same classes (SpinningTriangle, IndexedCube, ...)
-├── glow-demo               # desktop shells: WHERE to draw (GLFW, Swing/AWT, SWT) — see below
-├── glow-app                # Android shell drawing glow-scenes on a GLSurfaceView
-└── glow-verify             # end-to-end pixel-probe rendering verification (local + CI)
+glam-*   →  "GL Abstract Model"  — the low-level GL binding, one module per backend
+glow-*   →  "GL Object Wrappers" — the high-level, backend-agnostic layer
 ```
 
-* **Package:** everything is `io.github.dualuse.glow` (both layers share the package; the module
-  boundary — not a package rename — is what separates them).
-* **Java 11** bytecode, Gradle with a root version catalog (`versions.toml`). LWJGL 3.3.x on desktop.
+Every `glam-*` provider publishes the *same* class (`io.github.dualuse.glow.GLMethods`) with the
+same 102 static methods; `glow-core` compiles against the throwing `glam-dummy` contract, and the
+provider on your runtime classpath supplies the real calls. A build-time parity check
+(`./gradlew checkGlamParity`) makes divergence a build failure instead of a runtime surprise.
+
+| Module | Role | Details |
+|---|---|---|
+| [`glam-constants`](glam-constants/README.md) | the canonical `GLConstants`/`GLErrors` token values — defined exactly once | base project of every provider |
+| [`glam-dummy`](glam-dummy/README.md) | **the contract**: the full `GLMethods` surface, throwing | what `glow-core` compiles against; the tripwire the tests use |
+| [`glam-opengl-lwjgl`](glam-opengl-lwjgl/README.md) | desktop OpenGL provider (LWJGL 3) | 2.1 compat … core profiles; macOS quirks handled |
+| [`glam-opengles-lwjgl`](glam-opengles-lwjgl/README.md) | OpenGL ES provider (LWJGL 3) | ES 2.0 base, ES 3.0 for VAOs/blit/texStorage |
+| [`glam-opengles-android`](glam-opengles-android/README.md) | Android GLES provider | 1:1 delegation to `android.opengl.GLES20/30` |
+| [`glow-core`](glow-core/README.md) | **the library** — everything in the table above | zero platform dependencies |
+| [`glow-scenes`](glow-scenes/README.md) | renderable scenes: *what* to draw, zero platform code | drawn unchanged on desktop and Android |
+| [`glow-demo`](glow-demo/README.md) | desktop shells: *where* to draw — GLFW, Swing, SWT | one `run*` Gradle task per demo |
+| [`glow-app`](glow-app/README.md) | Android shell drawing `glow-scenes` on a `GLSurfaceView` | the glam swap, live |
+| [`glow-verify`](glow-verify/README.md) | end-to-end pixel-probe rendering verification | real contexts, analytical expectations, CI |
 
 ---
+
+## Verification
+
+Glow's promises are tested, not asserted:
+
+* **The deferral contract is a test.** The suite runs against `glam-dummy`, where every GL entry
+  point throws — proving configuration performs no hidden GL work and GL is touched exactly at
+  bind/use/draw ([`DeferralContractTest`](glow-core/src/test/java/io/github/dualuse/glow/DeferralContractTest.java)).
+* **Backend parity is a build failure.** `checkGlamParity` diffs every provider's signatures
+  against the contract.
+* **Real pixels on real contexts.** [`glow-verify`](glow-verify/README.md) renders the core
+  scenes on hidden GL 2.1 and 3.2-core contexts and probes pixels against analytically known
+  colors — no golden files, self-diagnosing failures. CI runs it on macOS and Linux
+  (xvfb/Mesa): [.github/workflows/ci.yml](.github/workflows/ci.yml).
 
 ## Demos & Scenes
 
-The *what to draw* lives in **`glow-scenes`** — scene classes written purely against the GLAM
-contract, each reading like the examples above (`SpinningTriangle` *is* the README triangle as
-living code). The demos in `glow-demo` are thin platform shells — the *where to draw*. That's the
-glam swap, live: the same `SpinningTriangle` the Swing and SWT demos draw ships unchanged in the
-Android `glow-app`, over `glam-opengles-android` instead of `glam-opengl-lwjgl`.
-
-Run from the repo root (each opens a window; add `-Pframes=120` to auto-close after 120 frames):
+The *what to draw* lives in [`glow-scenes`](glow-scenes/README.md); the demos are thin platform
+shells. Run from the repo root (each opens a window; `-Pframes=120` auto-closes):
 
 | Command | Scene | Shows |
 |---|---|---|
@@ -345,50 +302,8 @@ Run from the repo root (each opens a window; add `-Pframes=120` to auto-close af
 | `./gradlew :glow-demo:runTexture` | `CheckerboardTexture` | procedural checkerboard through `TextureDataRGBA` → `GLTexture` |
 | `./gradlew :glow-demo:runStreamingTexture` | `StreamingGradient` | a 16 MB texture **streaming in over seconds** under a `FlowControl` budget |
 | `./gradlew :glow-demo:runFramebuffer` | `RenderToTexture` | render-to-texture via `GLFramebuffer`, sampled onto a spinning quad |
-| `./gradlew :glow-demo:runSwing` | `SpinningTriangle` | Glow inside a Swing `AWTGLCanvas` (lwjgl3-awt) — the identical class runs in the Android app |
+| `./gradlew :glow-demo:runSwing` | `SpinningTriangle` | Glow inside a Swing `AWTGLCanvas` — the identical class runs in the Android app |
 | `./gradlew :glow-demo:runSwt` | `SpinningTriangle` | Glow inside an SWT `GLCanvas` |
-
----
-
-## Verification
-
-Glow's promises are tested, not asserted:
-
-* **The deferral contract is a test.** `glow-core`'s suite runs against `glam-dummy`, where every
-  GL call throws — so a test can *prove* that configuring objects performs no hidden GL work and
-  that GL is touched exactly at bind/use/draw
-  ([`DeferralContractTest`](glow-core/src/test/java/io/github/dualuse/glow/DeferralContractTest.java)).
-* **Backend parity is a build failure, not a runtime surprise.** `./gradlew checkGlamParity`
-  diffs every provider's `GLMethods` signatures against the `glam-dummy` contract.
-* **Real pixels are checked on real contexts.** `./gradlew :glow-verify:verifyRendering` opens
-  hidden GL 2.1 and 3.2-core contexts, renders the core scenes (clear, client-array triangle,
-  indexed quad, FBO round-trip, texture upload, a flat-to-textured "sampler ladder", VBO/VAO),
-  reads pixels back and probes them against analytically known colors — no golden-file fragility,
-  and a failing rung of the ladder names its exact ingredient in the log. CI runs it on macOS and
-  on Linux under `xvfb` (Mesa), see [.github/workflows/ci.yml](.github/workflows/ci.yml).
-
----
-
-## What's in a name
-
-* **GLOW** — **GL** **O**bject **W**rappers. That is the whole remit: wrap GL objects, nothing more.
-* **glam** — **GL** **A**bstract **M**odel: the low-level binding layer that the `glam-*` modules
-  provide. The prefix is a wordplay whose only job is to *visually* separate the low-level OpenGL
-  bindings from the high-level `glow` implementation.
-
----
-
-## Status
-
-Glow covers its intended remit end to end: shaders/programs/uniforms/attributes, textures with
-streaming uploads, framebuffers/renderbuffers, client-array recording (GL 2.x), VBOs and true VAOs
-(GL 3.x core), and indexed-face recording — across three real backends (desktop LWJGL, LWJGL ES,
-Android GLES) that are held to one mechanical contract. The suite is unit-tested, its rendering is
-pixel-verified on real contexts, the demos run on GLFW, Swing and SWT, and one shared renderer runs
-unmodified on desktop and Android.
-
-See **[plan.md](plan.md)** for what was built, how the gap to the production ancestors was closed,
-and what's deliberately left for later.
 
 ---
 
@@ -411,10 +326,12 @@ reflective/annotation binding, global auto-wired state. On top, it adds the one 
 structural idea none of the ancestors had: the **`glam`/`glow` split** that lets the same clean OO
 layer sit on desktop GL, GLES, or Android at zero runtime cost.
 
-This is intended to be the *final* attempt — the version where the design decisions are settled, so
-they can guide the work of closing the gap without re-litigating the philosophy.
+## Status & roadmap
 
----
+Glow covers its intended remit end to end and is verified from unit tests down to pixels on two
+context profiles and two operating systems. See **[plan.md](plan.md)** for the current state, the
+deliberately deferred features (opt-in type-checked uniforms, shader hot-reload, publishing), and
+the permanent design guardrails.
 
 ## License
 

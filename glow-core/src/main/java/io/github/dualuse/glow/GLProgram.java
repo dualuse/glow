@@ -100,6 +100,7 @@ public class GLProgram {
     public int getUniformLocation(String name) { return glGetUniformLocation(getProgram(),name); }
     public int getAttribLocation(String name) { return glGetAttribLocation(getProgram(),name); }
 
+    /** Deletes the GL program object; the next use lazily re-creates, re-compiles and re-links. */
     public void deleteProgram() {
         glDeleteProgram(this.program);
         this.program = 0;
