@@ -10,7 +10,7 @@ import static io.github.dualuse.glow.GLConstants.*;
  * Mixed-source composition, the GL&nbsp;2.x / ES&nbsp;2.0 model: the corner <em>positions</em>
  * live in a VBO (handed off once — the recorder is discarded right in the constructor), the
  * corner <em>colors</em> are respecified every frame in client memory, and one
- * {@link GLVertexAttribPointers} composition draws both — pointers reapplied per draw, each
+ * {@link GLVertexAttribPointer} composition draws both — pointers reapplied per draw, each
  * attribute independently sourced from its buffer or from live memory.
  */
 public class DynamicColors implements Scene {
@@ -46,7 +46,7 @@ public class DynamicColors implements Scene {
     // dynamic: re-recorded every frame, drawn straight from client memory
     final VertexData colors = new VertexData();
 
-    final GLVertexAttribPointers mesh = new GLVertexAttribPointers(corners, colors);
+    final GLVertexAttribPointer mesh = new GLVertexAttribPointer(corners, colors);
 
     @Override
     public void render(int width, int height, double seconds) {

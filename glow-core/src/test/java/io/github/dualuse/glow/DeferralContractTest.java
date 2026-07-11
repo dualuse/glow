@@ -114,7 +114,7 @@ public class DeferralContractTest {
         elements.data();
 
         // drawing is the composition classes' business — the data holders themselves have no GL
-        assertThrows(MissingProviderException.class, () -> new GLVertexAttribPointers(vertices).drawArrays(GL_TRIANGLES));
-        assertThrows(MissingProviderException.class, () -> new GLVertexAttribPointers(vertices).drawElements(GL_TRIANGLES, elements));
+        assertThrows(MissingProviderException.class, () -> new GLVertexAttribPointer(vertices).drawArrays(GL_TRIANGLES));
+        assertThrows(MissingProviderException.class, () -> new GLVertexAttribPointer(vertices).drawElements(GL_TRIANGLES, elements));
     }
 }

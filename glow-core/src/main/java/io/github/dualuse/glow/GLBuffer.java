@@ -137,7 +137,7 @@ public class GLBuffer extends GLObject implements VertexSource {
 
     //////////////////// VertexSource — the retained recording, standing in for one ////////////////
     // A GLBuffer that received a vertex-recording handoff IS a VertexSource: the staged bytes,
-    // the retained layout, and the vertex count. That is what lets GLVertexAttribPointers (and
+    // the retained layout, and the vertex count. That is what lets GLVertexAttribPointer (and
     // its GLVertexArray subclass) compose VBOs and client-memory recordings through one type.
 
     /** @return a read-only view of the staged handoff bytes */

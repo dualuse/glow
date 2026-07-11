@@ -1,7 +1,5 @@
 package io.github.dualuse.glow;
 
-import io.github.dualuse.glow.data.ElementSource;
-
 import static io.github.dualuse.glow.GLMethods.*;
 import static io.github.dualuse.glow.GLConstants.*;
 
@@ -10,10 +8,11 @@ import static io.github.dualuse.glow.GLConstants.*;
  * vertex attribute pointers and the element buffer binding.
  * <p>
  * Constructing a {@code GLVertexArray} is the commitment to VBOs: the constructor accepts only
- * {@link GLBuffer}s (a real VAO cannot hold client-memory pointers). The first
- * {@link #bindVertexArray()} <b>captures once</b> — each buffer's retained handoff layout as
- * offset pointers, plus the {@link #elementArrayBuffer element buffer} binding — exactly when raw
- * GL would capture the state; every later bind or draw just binds the VAO:
+ * {@link GLBuffer}s (a real VAO cannot hold client-memory pointers — which is also why this class
+ * has no client-index draw: the type says so). The first {@link #bindVertexArray()} <b>captures
+ * once</b> — each buffer's retained handoff layout as offset pointers, plus the
+ * {@link #elementArrayBuffer element buffer} binding — exactly when raw GL would capture the
+ * state; every later bind or draw just binds the VAO:
  * <pre>
  *   VertexData triangle = new VertexData()
  *       .attrib2f(position, -0.6, -0.6).attrib3f(color, 1, 0, 0)
@@ -28,9 +27,10 @@ import static io.github.dualuse.glow.GLConstants.*;
  *   program.useProgram();
  *   vao.drawArrays(GL_TRIANGLES);
  * </pre>
- * On contexts without VAOs (GL&nbsp;2.x / ES&nbsp;2.0), use the superclass
- * {@link GLVertexAttribPointers} — the same buffers compose either way; which one is legal on
- * your context is your contract with GL, not enforced by Glow. Exotic layouts remain raw-GL
+ * This class and {@link GLVertexAttribPointer} are sibling {@link GLDrawable}s: the same buffers
+ * compose either way, only the mechanism differs — per-draw pointers there, captured-once VAO
+ * here. On contexts without VAOs (GL&nbsp;2.x / ES&nbsp;2.0), use the sibling; which one is legal
+ * on your context is your contract with GL, not enforced by Glow. Exotic layouts remain raw-GL
  * territory: bind the VAO first, then issue plain {@code glVertexAttribPointer} calls — the bound
  * VAO captures them naturally.
  * <p>
@@ -38,8 +38,11 @@ import static io.github.dualuse.glow.GLConstants.*;
  * captured: use the program once ({@link GLProgram#useProgram()}) before the VAO's first bind.
  * Glow deliberately does not reorder this for you — no hidden magic, the GL rules you know apply.
  */
-public class GLVertexArray extends GLVertexAttribPointers {
+public class GLVertexArray implements GLDrawable {
     private static final int UNINITIALIZED = -1;
+
+    private final GLBuffer[] buffers;                              // the VBO-only composition
+    private GLBuffer elements = null;
 
     private final int[] name = { UNINITIALIZED };
     private boolean captured = false;
@@ -48,7 +51,16 @@ public class GLVertexArray extends GLVertexAttribPointers {
 
     /** Creates a VAO over VBOs only — each buffer's retained handoff layout is captured at first bind. */
     public GLVertexArray(GLBuffer... buffers) {
-        super(buffers);
+        this.buffers = buffers.clone();
+    }
+
+    /**
+     * Uses this element (index) buffer: its binding is captured into the VAO at first bind, and
+     * its retained recording (count/index type) drives the {@link #drawElements(int)} convenience.
+     */
+    public GLVertexArray elementArrayBuffer(GLBuffer elements) {
+        this.elements = elements;
+        return this;
     }
 
     /** @return this VAO's GL name, generating it lazily on first access. */
@@ -67,7 +79,11 @@ public class GLVertexArray extends GLVertexAttribPointers {
         glBindVertexArray(get());
 
         if (!captured) {
-            vertexCount = bindSources();  // offset pointers — captured into the bound VAO
+            int count = Integer.MAX_VALUE;                         // offset pointers — captured into the bound VAO
+            for (GLBuffer buffer : buffers)
+                count = Math.min(count, GLVertexAttribPointer.bindBufferPointers(buffer));
+            vertexCount = buffers.length == 0 ? 0 : count;
+
             if (elements != null) {
                 elements.bindBuffer(GLBuffer.Target.ELEMENT_ARRAY_BUFFER); // captured EBO binding (flushes its upload)
                 elementCount = elements.stagedElementCount();
@@ -75,12 +91,6 @@ public class GLVertexArray extends GLVertexAttribPointers {
             }
             captured = true;
         }
-        return this;
-    }
-
-    @Override
-    public GLVertexArray elementArrayBuffer(GLBuffer elements) {
-        super.elementArrayBuffer(elements);
         return this;
     }
 
@@ -116,16 +126,6 @@ public class GLVertexArray extends GLVertexAttribPointers {
         bindVertexArray();
         glDrawElements(mode, count, type, 0L);
         return this;
-    }
-
-    /**
-     * Not on a VAO: client-memory indices need element buffer {@code 0}, and a bound VAO would
-     * capture that unbind — clobbering its own element binding. Use an EBO
-     * ({@link #elementArrayBuffer} + {@link #drawElements(int)}) or raw GL.
-     */
-    @Override
-    public GLVertexArray drawElements(int mode, ElementSource indices) {
-        throw new IllegalStateException("client-memory indices don't mix with a bound VAO — use an EBO (elementArrayBuffer + drawElements(mode)) or raw GL");
     }
 
     /**

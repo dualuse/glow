@@ -63,7 +63,7 @@ public class RenderToTexture implements Scene {
             .attrib2f(position, -0.7,  0.7).attrib2f(texcoord, 0, 1)
             .attrib2f(position,  0.7,  0.7).attrib2f(texcoord, 1, 1);
 
-    final GLVertexAttribPointers mesh = new GLVertexAttribPointers(quad); // the drawer — VertexData holds no GL
+    final GLVertexAttribPointer mesh = new GLVertexAttribPointer(quad); // the drawer — VertexData holds no GL
 
     @Override
     public void render(int width, int height, double seconds) {

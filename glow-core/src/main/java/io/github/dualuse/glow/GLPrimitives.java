@@ -27,7 +27,7 @@ package io.github.dualuse.glow;
  *       .vertex2f(x2, y2).color3f(0, 0, 1)
  *       .end();                              // glEnd: draws NOW, returns this GLPrimitives
  * </pre>
- * Internally this is nothing exotic: it extends {@link GLVertexAttribPointers} as a single-source
+ * Internally this is nothing exotic: it extends {@link GLVertexAttribPointer} as a single-source
  * composition over the given {@link VertexData}, which {@code begin()} resets and the painter
  * writes into; {@code end()} validates the painting (no mid-vertex endings) and issues the
  * inherited {@code drawArrays(mode)}. One pre-allocated {@link PrimitivePainter} is reused by
@@ -36,7 +36,7 @@ package io.github.dualuse.glow;
  * attributes. Misuse of the scope throws: a second {@code begin()} while painting (a forgotten
  * {@code end()}), an {@code end()} without a {@code begin()}, writes outside the scope.
  */
-public class GLPrimitives extends GLVertexAttribPointers {
+public class GLPrimitives extends GLVertexAttribPointer {
     final VertexData store;                             // the explicit backing store — nothing secret
     GLAttrib position, color, texCoord, normal;         // the classic-role mappings (read by the painter)
 

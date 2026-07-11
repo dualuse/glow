@@ -39,7 +39,7 @@ import static java.nio.ByteOrder.nativeOrder;
  *       .attrib3f(position, x1, y1, z1).attrib2f(texCoord, u1, v1)
  *       ...;
  *
- *   GLVertexAttribPointers mesh = new GLVertexAttribPointers(triangle);
+ *   GLVertexAttribPointer mesh = new GLVertexAttribPointer(triangle);
  *   mesh.drawArrays(GL_TRIANGLES);               // client arrays, the GL 2.x way
  * </pre>
  * As a {@link VertexSource} the same recording can instead be uploaded into a
@@ -169,7 +169,7 @@ public class VertexData implements VertexWriter<VertexData>, VertexSource {
 
 
     /**
-     * The raw recording buffer, for {@link GLVertexAttribPointers}' zero-allocation client-pointer
+     * The raw recording buffer, for {@link GLVertexAttribPointer}' zero-allocation client-pointer
      * path (package-private on purpose: {@code VertexData} itself performs no GL work — drawing
      * this recording is entirely the composition classes' business).
      */

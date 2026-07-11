@@ -32,7 +32,7 @@ import static java.nio.ByteOrder.nativeOrder;
  * Like {@code VertexData}, this is a <b>pure data holder</b> — no GL call anywhere: recording is
  * pure CPU work, the packed buffer is (re)built lazily when {@link #data()} is asked for and
  * cached until the next write, and drawing is the business of the composition classes
- * ({@code GLVertexAttribPointers} and friends).
+ * ({@code GLVertexAttribPointer} and friends).
  */
 public class ElementData implements IndexWriter<ElementData>, ElementSource {
     private static final int INITIAL = 64, GROWTH_FACTOR = 2;

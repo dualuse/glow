@@ -68,7 +68,7 @@ The recorders solve the genuinely tedious parts of GL by *recording what you wri
   writes (`attrib3f(position, ...)`, `attrib4ub(color, ...)`) go into one growing native buffer,
   and the **interleaved layout — stride, offset, type, normalization — is inferred from the call
   pattern**. It is a **pure data holder — zero GL calls**: drawing its recording is the business
-  of the composition classes (`GLVertexAttribPointers` and friends) it plugs into.
+  of the composition classes (`GLVertexAttribPointer` and friends) it plugs into.
 * [`ElementData`](src/main/java/io/github/dualuse/glow/ElementData.java) implements
   [`IndexWriter`](src/main/java/io/github/dualuse/glow/data/IndexWriter.java): `face(a,b,c)`,
   `quad(a,b,c,d)`, `polygon(rim...)` — all pure expansions to triangle indices, packed on demand
@@ -100,7 +100,7 @@ buffer objects.
   are copied into the buffer's pre-allocated staging space at the call, so the recorder can be
   reset and refilled immediately (steady-state handoffs allocate nothing). Raw `ByteBuffer`s are
   instead kept as references, read at flush time.
-* [`GLVertexAttribPointers`](src/main/java/io/github/dualuse/glow/GLVertexAttribPointers.java) —
+* [`GLVertexAttribPointer`](src/main/java/io/github/dualuse/glow/GLVertexAttribPointer.java) —
   the GL 2.x / ES 2.0 drawing model, and **the home of all vertex-drawing GL**: pointers
   **re-applied at every draw**, composing plain `VertexSource`s — `GLBuffer` (which *implements*
   `VertexSource` via its retained handoff; pointers as offsets) and `VertexData` (pointers into
@@ -113,11 +113,15 @@ buffer objects.
   store and hands out the one pre-allocated `PrimitivePainter` (classic vocabulary + generic
   `attrib*`); its `end()` validates the painting and **draws on the spot**. Unmapped classic
   roles and scope misuse throw loudly.
-* [`GLVertexArray`](src/main/java/io/github/dualuse/glow/GLVertexArray.java) — its subclass: a
-  true VAO. The constructor accepts **only `GLBuffer`s** (constructing it is the commitment to
-  VBOs); the first bind captures every buffer's retained layout plus the `elementArrayBuffer`
-  binding, once — later draws just bind. Which class is legal on which context (core needs the
-  VAO way) is your contract with GL, not enforced by Glow. **Ordering rule (same as raw GL):**
+* [`GLVertexArray`](src/main/java/io/github/dualuse/glow/GLVertexArray.java) — a true VAO, the
+  sibling of `GLVertexAttribPointer`: both implement
+  [`GLDrawable`](src/main/java/io/github/dualuse/glow/GLDrawable.java) (the shared
+  `drawArrays`/`drawElements` surface — hold that type where the strategy shouldn't matter). The
+  constructor accepts **only `GLBuffer`s** (constructing it is the commitment to VBOs — which is
+  also why it has no client-index draw: the type rules it out); the first bind captures every
+  buffer's retained layout plus the `elementArrayBuffer` binding, once — later draws just bind.
+  Which class is legal on which context (core needs the VAO way) is your contract with GL, not
+  enforced by Glow. **Ordering rule (same as raw GL):**
   attribute locations must be resolved — use the program once — before the VAO's first bind
   captures pointers.
 * [`GLFramebuffer`](src/main/java/io/github/dualuse/glow/GLFramebuffer.java) /

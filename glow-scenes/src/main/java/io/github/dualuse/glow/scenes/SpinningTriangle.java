@@ -46,7 +46,7 @@ public class SpinningTriangle implements Scene {
             .attrib2f(position,  0.6, -0.5).attrib3f(color, 0, 1, 0)
             .attrib2f(position,  0.0,  0.7).attrib3f(color, 0, 0, 1);
 
-    final GLVertexAttribPointers mesh = new GLVertexAttribPointers(triangle); // the drawer — VertexData holds no GL
+    final GLVertexAttribPointer mesh = new GLVertexAttribPointer(triangle); // the drawer — VertexData holds no GL
 
     /** Clears the viewport and draws the triangle rotated by {@code seconds} radians. */
     @Override

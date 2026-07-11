@@ -9,7 +9,7 @@ import io.github.dualuse.glow.GLShader;
 import io.github.dualuse.glow.GLTexture;
 import io.github.dualuse.glow.GLUniform;
 import io.github.dualuse.glow.GLVertexArray;
-import io.github.dualuse.glow.GLVertexAttribPointers;
+import io.github.dualuse.glow.GLVertexAttribPointer;
 import io.github.dualuse.glow.VertexData;
 import io.github.dualuse.glow.model.ComponentType;
 import io.github.dualuse.glow.model.PixelType;
@@ -113,7 +113,7 @@ public class RenderVerifier {
         glClearColor(0f, 0f, 0f, 1f);
         glClear(GL_COLOR_BUFFER_BIT);
         program.useProgram();
-        new GLVertexAttribPointers(triangle).drawArrays(GL_TRIANGLES);
+        new GLVertexAttribPointer(triangle).drawArrays(GL_TRIANGLES);
         glFinish();
 
         probe("triangle/center", W / 2, H / 2, 255, 128, 0);
@@ -142,7 +142,7 @@ public class RenderVerifier {
         glClearColor(0f, 0f, 0f, 1f);
         glClear(GL_COLOR_BUFFER_BIT);
         program.useProgram();
-        new GLVertexAttribPointers(corners).drawElements(GL_TRIANGLES, faces);
+        new GLVertexAttribPointer(corners).drawElements(GL_TRIANGLES, faces);
         glFinish();
 
         probe("indexed/center", W / 2, H / 2, 0, 255, 128);
@@ -178,7 +178,7 @@ public class RenderVerifier {
                 .attrib2f(position, -1f, -1f).attrib2f(position, 1f, -1f)
                 .attrib2f(position, 1f, 1f).attrib2f(position, -1f, 1f);
         ElementData faces = new ElementData().quad(0, 1, 2, 3);
-        GLVertexAttribPointers mesh = new GLVertexAttribPointers(quad);
+        GLVertexAttribPointer mesh = new GLVertexAttribPointer(quad);
 
         // a real app's frame: FBO pass, then sample it to the screen — idempotent, presented
         // over a few frames like any live render loop
@@ -237,7 +237,7 @@ public class RenderVerifier {
                 .attrib2f(position, -1f, -1f).attrib2f(position, 1f, -1f)
                 .attrib2f(position, 1f, 1f).attrib2f(position, -1f, 1f);
         ElementData faces = new ElementData().quad(0, 1, 2, 3);
-        GLVertexAttribPointers mesh = new GLVertexAttribPointers(quad);
+        GLVertexAttribPointer mesh = new GLVertexAttribPointer(quad);
 
         // idempotent frame, run for a few presented frames (see framebufferScene)
         renderFrames(() -> {
@@ -328,7 +328,7 @@ public class RenderVerifier {
                 .attrib2f(position, -1f, -1f).attrib2f(position, 1f, -1f)
                 .attrib2f(position, 1f, 1f).attrib2f(position, -1f, 1f);
         ElementData faces = new ElementData().quad(0, 1, 2, 3);
-        GLVertexAttribPointers mesh = new GLVertexAttribPointers(quad);
+        GLVertexAttribPointer mesh = new GLVertexAttribPointer(quad);
 
         int[] rgba = new int[64 * 64];
         int texel = ByteBuffer.wrap(new byte[]{ (byte) 0, (byte) 255, (byte) 0, (byte) 255 })

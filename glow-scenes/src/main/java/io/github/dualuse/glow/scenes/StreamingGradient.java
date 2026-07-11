@@ -45,7 +45,7 @@ public class StreamingGradient implements Scene {
             .attrib2f(position, -1,  1).attrib2f(texcoord, 0, 1)
             .attrib2f(position,  1,  1).attrib2f(texcoord, 1, 1);
 
-    final GLVertexAttribPointers mesh = new GLVertexAttribPointers(quad); // the drawer — VertexData holds no GL
+    final GLVertexAttribPointer mesh = new GLVertexAttribPointer(quad); // the drawer — VertexData holds no GL
 
     final GLTexture gradient = new GLTexture()
             .texParameter(GL_TEXTURE_MIN_FILTER, GL_LINEAR)
