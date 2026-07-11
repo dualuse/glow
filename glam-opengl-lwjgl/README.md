@@ -1,7 +1,7 @@
 # glam-opengl-lwjgl — the desktop OpenGL provider
 
-The [GLAM contract](../glam-dummy/README.md), implemented over LWJGL 3's desktop OpenGL binding:
-[`GLMethods`](src/main/java/io/github/dualuse/glow/GLMethods.java) mirrors the `glam-dummy`
+The [GLAM contract](../glam-api/README.md), implemented over LWJGL 3's desktop OpenGL binding:
+[`GLMethods`](src/main/java/io/github/dualuse/glow/GLMethods.java) mirrors the `glam-api`
 signatures exactly (enforced by [`checkGlamParity`](../build.gradle.kts)) and forwards each one to
 the fitting `org.lwjgl.opengl.GL11`…`GL42` static class. This is the provider the desktop demos
 ([`glow-demo`](../glow-demo/README.md)) and the pixel-probe suite

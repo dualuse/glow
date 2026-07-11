@@ -14,7 +14,7 @@ import java.nio.ShortBuffer;
 /**
  * OpenGL ES provider of the GLAM contract, backed by LWJGL 3.
  * <p>
- * Signatures mirror {@code glam-dummy} exactly (verified by the {@code checkGlamParity} build
+ * Signatures mirror {@code glam-api} exactly (verified by the {@code checkGlamParity} build
  * task). The contract's ES-flavoured names map one-to-one onto the ES binding
  * ({@code glClearDepthf}, {@code glDepthRangef} are native here). ES 2.0 suffices for most of the
  * surface; the ES3-level entry points ({@code glGenVertexArrays} / {@code glBindVertexArray} /
@@ -47,8 +47,12 @@ public final class GLMethods implements GLConstants, GLErrors {
     public static void glDepthRangef(float n, float f) { GLES20.glDepthRangef(n, f); }
     public static void glColorMask(boolean red, boolean green, boolean blue, boolean alpha) { GLES20.glColorMask(red, green, blue, alpha); }
     public static void glStencilFunc(int func, int ref, int mask) { GLES20.glStencilFunc(func, ref, mask); }
+    public static void glStencilFuncSeparate(int face, int func, int ref, int mask) { GLES20.glStencilFuncSeparate(face, func, ref, mask); }
     public static void glStencilOp(int fail, int zfail, int zpass) { GLES20.glStencilOp(fail, zfail, zpass); }
+    public static void glStencilOpSeparate(int face, int sfail, int dpfail, int dppass) { GLES20.glStencilOpSeparate(face, sfail, dpfail, dppass); }
     public static void glStencilMask(int mask) { GLES20.glStencilMask(mask); }
+    public static void glStencilMaskSeparate(int face, int mask) { GLES20.glStencilMaskSeparate(face, mask); }
+    public static void glSampleCoverage(float value, boolean invert) { GLES20.glSampleCoverage(value, invert); }
     public static void glCullFace(int mode) { GLES20.glCullFace(mode); }
     public static void glFrontFace(int mode) { GLES20.glFrontFace(mode); }
     public static void glLineWidth(float width) { GLES20.glLineWidth(width); }
@@ -57,6 +61,10 @@ public final class GLMethods implements GLConstants, GLErrors {
     // Vertex specification & drawing
     public static void glEnableVertexAttribArray(int index) { GLES20.glEnableVertexAttribArray(index); }
     public static void glDisableVertexAttribArray(int index) { GLES20.glDisableVertexAttribArray(index); }
+    public static void glVertexAttrib1f(int index, float x) { GLES20.glVertexAttrib1f(index, x); }
+    public static void glVertexAttrib2f(int index, float x, float y) { GLES20.glVertexAttrib2f(index, x, y); }
+    public static void glVertexAttrib3f(int index, float x, float y, float z) { GLES20.glVertexAttrib3f(index, x, y, z); }
+    public static void glVertexAttrib4f(int index, float x, float y, float z, float w) { GLES20.glVertexAttrib4f(index, x, y, z, w); }
     public static void glVertexAttribPointer(int index, int size, int type, boolean normalized, int stride, Buffer pointer) {
         GLES20.nglVertexAttribPointer(index, size, type, normalized, stride, address(pointer));
     }
@@ -81,6 +89,9 @@ public final class GLMethods implements GLConstants, GLErrors {
     }
     public static void glBufferSubData(int target, int offset, int size, Buffer data) {
         GLES20.nglBufferSubData(target, offset, size, address(data));
+    }
+    public static void glGetBufferParameteriv(int target, int pname, int[] params, int offset) {
+        params[offset] = GLES20.glGetBufferParameteri(target, pname);
     }
 
     // Vertex array objects
@@ -126,12 +137,31 @@ public final class GLMethods implements GLConstants, GLErrors {
     public static void glAttachShader(int program, int shader) { GLES20.glAttachShader(program, shader); }
     public static void glDetachShader(int program, int shader) { GLES20.glDetachShader(program, shader); }
     public static void glLinkProgram(int program) { GLES20.glLinkProgram(program); }
+    public static void glValidateProgram(int program) { GLES20.glValidateProgram(program); }
     public static void glUseProgram(int program) { GLES20.glUseProgram(program); }
     public static void glBindAttribLocation(int program, int index, String name) { GLES20.glBindAttribLocation(program, index, name); }
     public static int glGetAttribLocation(int program, String name) { return GLES20.glGetAttribLocation(program, name); }
     public static int glGetUniformLocation(int program, String name) { return GLES20.glGetUniformLocation(program, name); }
     public static void glGetProgramiv(int program, int pname, int[] params, int offset) {
         params[offset] = GLES20.glGetProgrami(program, pname);
+    }
+    public static String glGetActiveUniform(int program, int index, int[] size, int sizeOffset, int[] type, int typeOffset) {
+        try (MemoryStack stack = MemoryStack.stackPush()) {
+            IntBuffer sz = stack.mallocInt(1), tp = stack.mallocInt(1);
+            String name = GLES20.glGetActiveUniform(program, index, sz, tp);
+            size[sizeOffset] = sz.get(0);
+            type[typeOffset] = tp.get(0);
+            return name;
+        }
+    }
+    public static String glGetActiveAttrib(int program, int index, int[] size, int sizeOffset, int[] type, int typeOffset) {
+        try (MemoryStack stack = MemoryStack.stackPush()) {
+            IntBuffer sz = stack.mallocInt(1), tp = stack.mallocInt(1);
+            String name = GLES20.glGetActiveAttrib(program, index, sz, tp);
+            size[sizeOffset] = sz.get(0);
+            type[typeOffset] = tp.get(0);
+            return name;
+        }
     }
     public static String glGetProgramInfoLog(int program) { return GLES20.glGetProgramInfoLog(program); }
     public static void glGetShaderiv(int shader, int pname, int[] params, int offset) {
@@ -148,6 +178,9 @@ public final class GLMethods implements GLConstants, GLErrors {
             GLES20.glUniform1iv(location, buf);
         }
     }
+    public static void glUniform2iv(int location, int count, int[] v, int offset) { uniformiv(location, count, 2, v, offset, GLES20::glUniform2iv); }
+    public static void glUniform3iv(int location, int count, int[] v, int offset) { uniformiv(location, count, 3, v, offset, GLES20::glUniform3iv); }
+    public static void glUniform4iv(int location, int count, int[] v, int offset) { uniformiv(location, count, 4, v, offset, GLES20::glUniform4iv); }
     public static void glUniform1f(int location, float x) { GLES20.glUniform1f(location, x); }
     public static void glUniform2f(int location, float x, float y) { GLES20.glUniform2f(location, x, y); }
     public static void glUniform3f(int location, float x, float y, float z) { GLES20.glUniform3f(location, x, y, z); }
@@ -196,16 +229,24 @@ public final class GLMethods implements GLConstants, GLErrors {
     public static int glGetError() { return GLES20.glGetError(); }
     public static void glGetIntegerv(int pname, int[] params, int offset) {
         try (MemoryStack stack = MemoryStack.stackPush()) {
-            IntBuffer buf = stack.mallocInt(params.length - offset);
+            IntBuffer buf = stack.callocInt(params.length - offset); // zeroed: slots GL doesn't write read back as 0, never stack garbage
             GLES20.glGetIntegerv(pname, buf);
             buf.get(params, offset, buf.remaining());
         }
     }
     public static void glGetFloatv(int pname, float[] params, int offset) {
         try (MemoryStack stack = MemoryStack.stackPush()) {
-            FloatBuffer buf = stack.mallocFloat(params.length - offset);
+            FloatBuffer buf = stack.callocFloat(params.length - offset); // zeroed: slots GL doesn't write read back as 0, never stack garbage
             GLES20.glGetFloatv(pname, buf);
             buf.get(params, offset, buf.remaining());
+        }
+    }
+    public static void glGetBooleanv(int pname, boolean[] params, int offset) {
+        int n = params.length - offset;
+        try (MemoryStack stack = MemoryStack.stackPush()) {
+            ByteBuffer buf = stack.calloc(n); // zeroed: slots GL doesn't write read back as false
+            GLES20.glGetBooleanv(pname, buf);
+            for (int i = 0; i < n; i++) params[offset + i] = buf.get(i) != 0;
         }
     }
     public static int glGetInteger(int pname) { return GLES20.glGetInteger(pname); }
@@ -213,9 +254,11 @@ public final class GLMethods implements GLConstants, GLErrors {
 
     /////////////////////////////////////////// INTERNAL HELPER FUNCTIONS  ///////////////////////////////////
 
-    /** Position-aware native address of a (direct) NIO buffer; {@code null} maps to GL's null pointer. */
+    /** Position-aware native address of a direct NIO buffer; {@code null} maps to GL's null pointer. */
     private static long address(Buffer b) {
         if (b == null) return MemoryUtil.NULL;
+        if (!b.isDirect()) // a heap buffer has no native address — memAddress would hand GL a garbage pointer
+            throw new IllegalArgumentException("direct NIO buffer required, got a heap buffer (" + b.getClass().getSimpleName() + ") — allocate with ByteBuffer.allocateDirect(...)");
         if (b instanceof ByteBuffer) return MemoryUtil.memAddress((ByteBuffer) b);
         if (b instanceof IntBuffer) return MemoryUtil.memAddress((IntBuffer) b);
         if (b instanceof ShortBuffer) return MemoryUtil.memAddress((ShortBuffer) b);
@@ -238,6 +281,16 @@ public final class GLMethods implements GLConstants, GLErrors {
             IntBuffer buf = stack.mallocInt(n);
             buf.put(names, offset, n).flip();
             del.call(buf);
+        }
+    }
+
+    private interface UniformIv { void call(int location, IntBuffer value); }
+
+    private static void uniformiv(int location, int count, int dim, int[] v, int offset, UniformIv u) {
+        try (MemoryStack stack = MemoryStack.stackPush()) {
+            IntBuffer buf = stack.mallocInt(count * dim);
+            buf.put(v, offset, count * dim).flip();
+            u.call(location, buf);
         }
     }
 

@@ -29,7 +29,7 @@ public class VertexDataTest {
     public void interleavedLayoutIsInferred() {
         GLAttrib position = new GLAttrib(0), color = new GLAttrib(1);
 
-        VertexData data = new VertexData(GL_TRIANGLES)
+        VertexData data = new VertexData()
                 .attrib2f(position, 0f, 0f).attrib3f(color, 1f, 0f, 0f)
                 .attrib2f(position, 1f, 0f).attrib3f(color, 0f, 1f, 0f)
                 .attrib2f(position, 0f, 1f).attrib3f(color, 0f, 0f, 1f);
@@ -68,6 +68,42 @@ public class VertexDataTest {
     }
 
     @Test
+    public void bulkFloatWritesLandInTheirSlots() {
+        GLAttrib position = new GLAttrib(0);
+
+        VertexData data = new VertexData().attrib2fv(position, 1f, 2f, 3f, 4f, 5f, 6f);
+
+        assertEquals(3, data.count());
+        ByteBuffer bytes = data.data();          // the bytes, not just the layout
+        for (float expected : new float[]{1, 2, 3, 4, 5, 6})
+            assertEquals(expected, bytes.getFloat(), 0f);
+    }
+
+    @Test
+    public void bulkWriteExactlyFillingTheInitialCapacityDoesNotOverflow() {
+        GLAttrib position = new GLAttrib(0);
+        float[] sixteen = new float[16];         // 64 bytes — exactly the recorder's initial capacity
+        for (int i = 0; i < sixteen.length; i++) sixteen[i] = i;
+
+        VertexData data = new VertexData().attrib1fv(position, sixteen);
+
+        assertEquals(16, data.count());
+        ByteBuffer bytes = data.data();
+        for (int i = 0; i < sixteen.length; i++)
+            assertEquals(i, bytes.getFloat(), 0f);
+    }
+
+    @Test
+    public void bulkAndSingleWritesInterleaveConsistently() {
+        GLAttrib position = new GLAttrib(0);
+
+        VertexData bulk = new VertexData().attrib2fv(position, 7f, 8f, 9f, 10f);
+        VertexData singles = new VertexData().attrib2f(position, 7f, 8f).attrib2f(position, 9f, 10f);
+
+        assertEquals(singles.data(), bulk.data()); // same bytes either way
+    }
+
+    @Test
     public void countIsTheCompleteVertexCount() {
         GLAttrib position = new GLAttrib(0), color = new GLAttrib(1);
 
@@ -93,7 +129,7 @@ public class VertexDataTest {
     public void resetClearsDataAndLayout() {
         GLAttrib position = new GLAttrib(0);
 
-        VertexData data = new VertexData(GL_TRIANGLES).attrib2f(position, 1f, 2f);
+        VertexData data = new VertexData().attrib2f(position, 1f, 2f);
         data.reset();
 
         assertEquals(0, data.count());

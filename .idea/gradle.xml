@@ -11,7 +11,7 @@
           <set>
             <option value="$PROJECT_DIR$" />
             <option value="$PROJECT_DIR$/glam-constants" />
-            <option value="$PROJECT_DIR$/glam-dummy" />
+            <option value="$PROJECT_DIR$/glam-api" />
             <option value="$PROJECT_DIR$/glam-opengl-lwjgl" />
             <option value="$PROJECT_DIR$/glam-opengles-android" />
             <option value="$PROJECT_DIR$/glam-opengles-lwjgl" />

@@ -15,4 +15,6 @@ dependencies {
 
     implementation("org.lwjgl", "lwjgl")
     implementation("org.lwjgl", "lwjgl-opengl")
+
+    testImplementation(libs.junit)
 }

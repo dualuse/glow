@@ -32,20 +32,23 @@ public abstract class UniformWriter {
 
     //...
     public interface Matrix { double get(int row, int col); }
+    // the Matrix adapters emit column-major data with transpose=false: OpenGL ES 2.0 mandates
+    // transpose == GL_FALSE (anything else raises GL_INVALID_VALUE and silently skips the uniform),
+    // so the transposition happens here in Java instead of in the GL call
     public void uniformMatrix3fv(Matrix m) {
-        uniformMatrix3fv(1, true,
-                (float)m.get(0,0), (float)m.get(0,1), (float)m.get(0,2),
-                (float)m.get(1,0), (float)m.get(1,1), (float)m.get(1,2),
-                (float)m.get(2,0), (float)m.get(2,1), (float)m.get(2,2)
+        uniformMatrix3fv(1, false,
+                (float)m.get(0,0), (float)m.get(1,0), (float)m.get(2,0),
+                (float)m.get(0,1), (float)m.get(1,1), (float)m.get(2,1),
+                (float)m.get(0,2), (float)m.get(1,2), (float)m.get(2,2)
         );
     }
 
     public void uniformMatrix4fv(Matrix m) {
-        uniformMatrix4fv(1, true,
-                (float)m.get(0,0), (float)m.get(0,1), (float)m.get(0,2), (float)m.get(0,3),
-                (float)m.get(1,0), (float)m.get(1,1), (float)m.get(1,2), (float)m.get(1,3),
-                (float)m.get(2,0), (float)m.get(2,1), (float)m.get(2,2), (float)m.get(2,3),
-                (float)m.get(3,0), (float)m.get(3,1), (float)m.get(3,2), (float)m.get(3,3)
+        uniformMatrix4fv(1, false,
+                (float)m.get(0,0), (float)m.get(1,0), (float)m.get(2,0), (float)m.get(3,0),
+                (float)m.get(0,1), (float)m.get(1,1), (float)m.get(2,1), (float)m.get(3,1),
+                (float)m.get(0,2), (float)m.get(1,2), (float)m.get(2,2), (float)m.get(3,2),
+                (float)m.get(0,3), (float)m.get(1,3), (float)m.get(2,3), (float)m.get(3,3)
         );
     }
 }

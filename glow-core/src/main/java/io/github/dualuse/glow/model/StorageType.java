@@ -2,12 +2,20 @@ package io.github.dualuse.glow.model;
 
 
 /**
- * Type-safe GL <em>internal</em> (sized) texture/renderbuffer formats — the GPU-side storage layout
+ * Type-safe GL <em>internal</em> texture/renderbuffer formats — the GPU-side storage layout
  * (e.g. {@code RGBA8}, {@code DEPTH_COMPONENT24}, {@code RGBA32F}). Each constant carries the raw GL
  * enum in {@link #value}. Contrast with {@link PixelType} (the client-data channel layout) and
  * {@link ComponentType} (the client-data component type).
+ * <p>
+ * Portability note: OpenGL ES 2.0 only accepts the <em>unsized</em> base formats ({@link #RGBA},
+ * {@link #RGB}, ...) as a {@code glTexImage2D} internalformat — the driver picks the sized layout.
+ * The sized constants require desktop GL or ES 3.0.
  */
 public enum StorageType {
+    // Unsized base formats — the only glTexImage2D internalformats legal on OpenGL ES 2.0
+    RGBA(0x1908),
+    RGB(0x1907),
+
     // Color formats
     RGBA8(0x8058),
     RGB8(0x8051),

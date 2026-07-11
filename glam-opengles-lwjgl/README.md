@@ -1,7 +1,7 @@
 # glam-opengles-lwjgl — the OpenGL ES provider (LWJGL 3)
 
-The [GLAM contract](../glam-dummy/README.md) over LWJGL 3's OpenGL **ES** binding:
-[`GLMethods`](src/main/java/io/github/dualuse/glow/GLMethods.java) mirrors the `glam-dummy`
+The [GLAM contract](../glam-api/README.md) over LWJGL 3's OpenGL **ES** binding:
+[`GLMethods`](src/main/java/io/github/dualuse/glow/GLMethods.java) mirrors the `glam-api`
 signatures exactly (enforced by [`checkGlamParity`](../build.gradle.kts)) and forwards to
 `org.lwjgl.opengles.GLES20` and `GLES30`. It is the desktop way to run Glow against a *real* ES
 context — the same API family the Android provider targets — which makes ES-conformance issues

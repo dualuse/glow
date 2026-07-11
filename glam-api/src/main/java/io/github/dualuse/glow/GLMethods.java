@@ -8,21 +8,31 @@ import java.nio.Buffer;
  * <p>
  * Every {@code glam-*} provider module ships a class with this exact fully-qualified name and this
  * exact set of {@code public static} signatures, backed by a concrete GL binding (LWJGL OpenGL,
- * LWJGL OpenGL ES, Android OpenGL ES). {@code glow-core} compiles against <em>this</em> dummy
- * (as {@code compileOnly}); at runtime exactly one real provider sits on the classpath and the
- * identical calls resolve to it — a compile-time-swappable static facade with zero dispatch cost.
+ * LWJGL OpenGL ES, Android OpenGL ES). {@code glow-core} compiles against <em>this</em> contract
+ * (as {@code compileOnlyApi}, re-exporting it to its consumers' compile classpaths); at runtime
+ * exactly one real provider sits on the classpath and the identical calls resolve to it — a
+ * compile-time-swappable static facade with zero dispatch cost.
  * <p>
  * Conventions of the contract:
  * <ul>
  *   <li>Android-style array signatures where GL writes into arrays:
  *       {@code (int n, int[] names, int offset)} — the least-common-denominator backend.</li>
  *   <li>{@code long} byte offsets for buffer-object variants of {@code glVertexAttribPointer} /
- *       {@code glDrawElements}; {@code Buffer} overloads address client memory.</li>
+ *       {@code glDrawElements}; {@code Buffer} overloads address client memory. All {@code Buffer}
+ *       arguments must be <b>direct</b> NIO buffers — heap (array-backed) buffers have no native
+ *       address and are rejected with an {@code IllegalArgumentException} by the LWJGL providers,
+ *       matching Android's behavior. And {@code glVertexAttribPointer(..., Buffer)} retains only
+ *       the raw <em>pointer</em>: keep the buffer strongly referenced (and unmodified) until the
+ *       draw call that consumes it has executed — a garbage-collected direct buffer is a dangling
+ *       native pointer.</li>
+ *   <li>{@code glGetIntegerv}/{@code glGetFloatv} arrays must (beyond {@code offset}) be at least
+ *       as large as the queried pname's full value count; slots GL does not write are zeroed by
+ *       the LWJGL providers and left untouched by Android.</li>
  *   <li>ES 2.0/3.0-safe names only ({@code glClearDepthf}, no {@code GL_QUADS}); desktop-only GL
  *       is reached through the platform binding directly — Glow intertwines with raw GL.</li>
  * </ul>
- * This dummy provider throws {@link DummyOperationException} from every method; it exists to be
- * compiled against and to make a missing runtime provider loudly obvious.
+ * This contract artifact throws {@link MissingProviderException} from every method; it exists to
+ * be compiled against and to make a missing runtime provider loudly obvious.
  */
 public final class GLMethods implements GLConstants, GLErrors {
     private GLMethods() {}
@@ -50,8 +60,12 @@ public final class GLMethods implements GLConstants, GLErrors {
     public static void glDepthRangef(float n, float f) { unsupported(); }
     public static void glColorMask(boolean red, boolean green, boolean blue, boolean alpha) { unsupported(); }
     public static void glStencilFunc(int func, int ref, int mask) { unsupported(); }
+    public static void glStencilFuncSeparate(int face, int func, int ref, int mask) { unsupported(); }
     public static void glStencilOp(int fail, int zfail, int zpass) { unsupported(); }
+    public static void glStencilOpSeparate(int face, int sfail, int dpfail, int dppass) { unsupported(); }
     public static void glStencilMask(int mask) { unsupported(); }
+    public static void glStencilMaskSeparate(int face, int mask) { unsupported(); }
+    public static void glSampleCoverage(float value, boolean invert) { unsupported(); }
     public static void glCullFace(int mode) { unsupported(); }
     public static void glFrontFace(int mode) { unsupported(); }
     public static void glLineWidth(float width) { unsupported(); }
@@ -60,6 +74,10 @@ public final class GLMethods implements GLConstants, GLErrors {
     // Vertex specification & drawing
     public static void glEnableVertexAttribArray(int index) { unsupported(); }
     public static void glDisableVertexAttribArray(int index) { unsupported(); }
+    public static void glVertexAttrib1f(int index, float x) { unsupported(); }
+    public static void glVertexAttrib2f(int index, float x, float y) { unsupported(); }
+    public static void glVertexAttrib3f(int index, float x, float y, float z) { unsupported(); }
+    public static void glVertexAttrib4f(int index, float x, float y, float z, float w) { unsupported(); }
     public static void glVertexAttribPointer(int index, int size, int type, boolean normalized, int stride, Buffer pointer) { unsupported(); }
     public static void glVertexAttribPointer(int index, int size, int type, boolean normalized, int stride, long offset) { unsupported(); }
     public static void glDrawArrays(int mode, int first, int count) { unsupported(); }
@@ -72,6 +90,7 @@ public final class GLMethods implements GLConstants, GLErrors {
     public static void glBindBuffer(int target, int buffer) { unsupported(); }
     public static void glBufferData(int target, int size, Buffer data, int usage) { unsupported(); }
     public static void glBufferSubData(int target, int offset, int size, Buffer data) { unsupported(); }
+    public static void glGetBufferParameteriv(int target, int pname, int[] params, int offset) { unsupported(); }
 
     // Vertex array objects
     public static void glGenVertexArrays(int n, int[] arrays, int offset) { unsupported(); }
@@ -104,11 +123,14 @@ public final class GLMethods implements GLConstants, GLErrors {
     public static void glAttachShader(int program, int shader) { unsupported(); }
     public static void glDetachShader(int program, int shader) { unsupported(); }
     public static void glLinkProgram(int program) { unsupported(); }
+    public static void glValidateProgram(int program) { unsupported(); }
     public static void glUseProgram(int program) { unsupported(); }
     public static void glBindAttribLocation(int program, int index, String name) { unsupported(); }
     public static int glGetAttribLocation(int program, String name) { unsupported(); return -1; }
     public static int glGetUniformLocation(int program, String name) { unsupported(); return -1; }
     public static void glGetProgramiv(int program, int pname, int[] params, int offset) { unsupported(); }
+    public static String glGetActiveUniform(int program, int index, int[] size, int sizeOffset, int[] type, int typeOffset) { unsupported(); return null; }
+    public static String glGetActiveAttrib(int program, int index, int[] size, int sizeOffset, int[] type, int typeOffset) { unsupported(); return null; }
     public static String glGetProgramInfoLog(int program) { unsupported(); return null; }
     public static void glGetShaderiv(int shader, int pname, int[] params, int offset) { unsupported(); }
     public static String glGetShaderInfoLog(int shader) { unsupported(); return null; }
@@ -116,6 +138,9 @@ public final class GLMethods implements GLConstants, GLErrors {
     // Uniforms
     public static void glUniform1i(int location, int x) { unsupported(); }
     public static void glUniform1iv(int location, int count, int[] v, int offset) { unsupported(); }
+    public static void glUniform2iv(int location, int count, int[] v, int offset) { unsupported(); }
+    public static void glUniform3iv(int location, int count, int[] v, int offset) { unsupported(); }
+    public static void glUniform4iv(int location, int count, int[] v, int offset) { unsupported(); }
     public static void glUniform1f(int location, float x) { unsupported(); }
     public static void glUniform2f(int location, float x, float y) { unsupported(); }
     public static void glUniform3f(int location, float x, float y, float z) { unsupported(); }
@@ -148,11 +173,12 @@ public final class GLMethods implements GLConstants, GLErrors {
     public static int glGetError() { unsupported(); return 0; }
     public static void glGetIntegerv(int pname, int[] params, int offset) { unsupported(); }
     public static void glGetFloatv(int pname, float[] params, int offset) { unsupported(); }
+    public static void glGetBooleanv(int pname, boolean[] params, int offset) { unsupported(); }
     public static int glGetInteger(int pname) { unsupported(); return -1; }
     public static String glGetString(int name) { unsupported(); return null; }
 
     /////////////////////////////////////////// INTERNAL HELPER FUNCTIONS  ///////////////////////////////////
     private static void unsupported() {
-        throw new DummyOperationException();
+        throw new MissingProviderException();
     }
 }

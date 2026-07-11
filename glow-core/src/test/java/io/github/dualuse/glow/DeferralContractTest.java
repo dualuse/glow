@@ -14,14 +14,14 @@ import static org.junit.Assert.assertThrows;
 /**
  * The philosophy, as a test suite.
  * <p>
- * These tests run against {@code glam-dummy}, whose every GL entry point throws
- * {@link DummyOperationException}. That turns the runtime into a perfect tripwire for Glow's
+ * These tests run against {@code glam-api}, whose every GL entry point throws
+ * {@link MissingProviderException}. That turns the runtime into a perfect tripwire for Glow's
  * central promise — <b>no hidden GL work</b>:
  * <ul>
  *   <li>Constructing and configuring any Glow object must be pure CPU work (no GL context needed,
  *       nothing thrown here).</li>
  *   <li>GL is touched at exactly one kind of moment: an explicit bind/use/draw — which against the
- *       dummy must throw.</li>
+ *       contract must throw.</li>
  * </ul>
  * If someone ever sneaks eager GL calls into a configuration path, these tests go red.
  */
@@ -41,17 +41,17 @@ public class DeferralContractTest {
                 .setFlow(new FlowControl.Limit(1024))
                 .generateMipmap();
 
-        assertThrows(DummyOperationException.class, () -> texture.bindTexture(GLTexture.Target.TEXTURE_2D));
+        assertThrows(MissingProviderException.class, () -> texture.bindTexture(GLTexture.Target.TEXTURE_2D));
     }
 
     @Test
     public void bufferConfigurationIsDeferred_bindTouchesGL() {
-        VertexData vertices = new VertexData(GL_TRIANGLES);
+        VertexData vertices = new VertexData();
         GLBuffer buffer = new GLBuffer()
                 .bufferData(vertices, GLBuffer.Usage.STATIC_DRAW)
                 .bufferData(1024, GLBuffer.Usage.DYNAMIC_DRAW);
 
-        assertThrows(DummyOperationException.class, () -> buffer.bindBuffer(GLBuffer.Target.ARRAY_BUFFER));
+        assertThrows(MissingProviderException.class, () -> buffer.bindBuffer(GLBuffer.Target.ARRAY_BUFFER));
     }
 
     @Test
@@ -64,7 +64,7 @@ public class DeferralContractTest {
                 .framebufferRenderbuffer(GLFramebuffer.Attachment.DEPTH_ATTACHMENT, depth)
                 .requireComplete();
 
-        assertThrows(DummyOperationException.class, () -> framebuffer.bindFramebuffer(GLFramebuffer.Target.FRAMEBUFFER));
+        assertThrows(MissingProviderException.class, () -> framebuffer.bindFramebuffer(GLFramebuffer.Target.FRAMEBUFFER));
     }
 
     @Test
@@ -72,16 +72,16 @@ public class DeferralContractTest {
         GLProgram program = new GLProgram(new GLShader(GL_VERTEX_SHADER, "void main(){}"));
         GLAttrib position = program.getAttrib("position");
 
-        VertexData triangle = new VertexData(GL_TRIANGLES)
+        VertexData triangle = new VertexData()
                 .attrib2f(position, 0f, 0f)
                 .attrib2f(position, 1f, 0f)
                 .attrib2f(position, 0f, 1f);
 
         GLBuffer vbo = new GLBuffer().bufferData(triangle, GLBuffer.Usage.STATIC_DRAW);
-        GLVertexArray vao = new GLVertexArray(vbo, triangle)
+        GLVertexArray vao = new GLVertexArray(vbo)   // the vbo retained the layout at the handoff
                 .elementArrayBuffer(new GLBuffer().bufferData(new ElementData().face(0, 1, 2), GLBuffer.Usage.STATIC_DRAW));
 
-        assertThrows(DummyOperationException.class, vao::bindVertexArray);
+        assertThrows(MissingProviderException.class, vao::bindVertexArray);
     }
 
     @Test
@@ -93,14 +93,14 @@ public class DeferralContractTest {
         program.getUniform("anything");   // handles register without GL
         program.getAttrib("anything");
 
-        assertThrows(DummyOperationException.class, program::useProgram);
+        assertThrows(MissingProviderException.class, program::useProgram);
     }
 
     @Test
     public void recordersArePureCPU_drawTouchesGL() {
         GLAttrib position = new GLAttrib(0);
 
-        VertexData vertices = new VertexData(GL_TRIANGLES)
+        VertexData vertices = new VertexData()
                 .attrib2f(position, 0f, 0f)
                 .attrib2f(position, 1f, 0f)
                 .attrib2f(position, 0f, 1f);
@@ -113,7 +113,8 @@ public class DeferralContractTest {
         elements.type();
         elements.data();
 
-        assertThrows(DummyOperationException.class, vertices::drawArrays);
-        assertThrows(DummyOperationException.class, () -> elements.drawElements(GL_TRIANGLES));
+        // drawing is the composition classes' business — the data holders themselves have no GL
+        assertThrows(MissingProviderException.class, () -> new GLVertexAttribPointers(vertices).drawArrays(GL_TRIANGLES));
+        assertThrows(MissingProviderException.class, () -> new GLVertexAttribPointers(vertices).drawElements(GL_TRIANGLES, elements));
     }
 }

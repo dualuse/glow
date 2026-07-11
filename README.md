@@ -56,16 +56,19 @@ GLUniform angle   = program.getUniform("angle");     // handles; locations resol
 GLAttrib position = program.getAttrib("position");
 GLAttrib color    = program.getAttrib("color");
 
-VertexData triangle = new VertexData(GL_TRIANGLES)   // layout inferred from the writes
+VertexData triangle = new VertexData()               // layout inferred from the writes
     .attrib2f(position, -0.6, -0.5).attrib3f(color, 1, 0, 0)
     .attrib2f(position,  0.6, -0.5).attrib3f(color, 0, 1, 0)
     .attrib2f(position,  0.0,  0.7).attrib3f(color, 0, 0, 1);
+
+GLVertexAttribPointers mesh =                        // the drawer — recorders hold data, not GL
+    new GLVertexAttribPointers(triangle);
 
 // --- per frame, on the GL thread ---
 glClear(GL_COLOR_BUFFER_BIT);
 program.useProgram();               // lazily compiles, links, resolves the handles
 angle.uniform1f((float) seconds);
-triangle.drawArrays();              // enables pointers, glDrawArrays, disables — done
+mesh.drawArrays(GL_TRIANGLES);      // enables pointers, glDrawArrays, disables — done
 ```
 
 Every call above is recognizable GL — just without the buffer arithmetic, the location
@@ -84,7 +87,7 @@ run when the texture is first bound, in order:
 GLTexture checkerboard = new GLTexture()
     .texParameter(GL_TEXTURE_MIN_FILTER, GL_LINEAR)   // recorded...
     .texParameter(GL_TEXTURE_MAG_FILTER, GL_LINEAR)   // recorded...
-    .texImage2D(0, StorageType.RGBA8,                 // recorded...
+    .texImage2D(0, StorageType.RGBA,                  // recorded...
         new TextureDataRGBA(size, size, pixels, 0, size));
 
 // later, in the render loop:
@@ -97,7 +100,7 @@ only what the budget allows, automatically rescheduling the rest:
 ```java
 GLTexture huge = new GLTexture()
     .setFlow(new FlowControl.Bandwidth(2 * 1024 * 1024))   // 2 MB/s — opt-in, visible
-    .texImage2D(0, StorageType.RGBA8, sixteenMegabytesOfPixels);
+    .texImage2D(0, StorageType.RGBA, sixteenMegabytesOfPixels);
 // every bindTexture() moves one slice; the image sweeps in while you keep rendering
 ```
 
@@ -113,15 +116,46 @@ ElementData faces = new ElementData()
 corners.drawElements(GL_TRIANGLES, faces);  // client-side, GL 2.x style
 ```
 
+**Immediate mode, like the old days — vocabulary included.** `GLPrimitives` rebuilds everything
+`glBegin`/`glEnd` used to be: the mode, the scope whose `end()` *is* the draw, and the classic
+`vertex*`/`color*`/`texCoord*` words, mapped onto modern attributes:
+
+```java
+GLPrimitives gl = new GLPrimitives(new VertexData())   // explicit store, reused every frame
+    .position(position).color(color);                  // the fixed-function roles, mapped
+
+// per frame:
+gl.begin(GL_TRIANGLES)
+    .vertex2f(x0, y0).color3f(1, 0, 0)
+    .vertex2f(x1, y1).color3f(0, 1, 0)
+    .vertex2f(x2, y2).color3f(0, 0, 1)
+    .end();                                      // glEnd: draws NOW — steady state allocates nothing
+```
+
 **The same recording, core-profile style.** A `VertexData` doubles as the source for real VBOs
 and VAOs — no re-specification, the inferred layout carries over:
 
 ```java
 GLBuffer      vbo = new GLBuffer().bufferData(triangle, GLBuffer.Usage.STATIC_DRAW);
-GLVertexArray vao = new GLVertexArray(vbo, triangle);  // pointers captured from the layout
+GLVertexArray vao = new GLVertexArray(vbo);      // the vbo kept the recording's layout + count
+triangle.reset();                                // safe — bufferData is a handoff, not a reference
 
 program.useProgram();            // locations must resolve before the VAO's first bind —
 vao.drawArrays(GL_TRIANGLES);    // exactly the ordering raw GL demands; Glow won't reorder
+```
+
+**Mixed static + dynamic, GL 2.x style.** `GLVertexAttribPointers` (the VAO's superclass)
+re-applies pointers every draw, so each attribute sources independently — a VBO here, live client
+memory there. Core profiles take the VAO way above; on GL 2.x / ES 2.0 this *is* the native model:
+
+```java
+GLBuffer   corners = new GLBuffer().bufferData(positions, GLBuffer.Usage.STATIC_DRAW);
+VertexData colors  = new VertexData();
+GLVertexAttribPointers mesh = new GLVertexAttribPointers(corners, colors);
+
+// per frame:
+colors.reset().attrib3f(color, r, g, b). ... ;   // respecify just the dynamic part
+mesh.drawArrays(GL_TRIANGLES);                   // static VBO corners + live colors, one draw
 ```
 
 **Render-to-texture, no surprises.** Attachments and the completeness check are recorded and run
@@ -157,7 +191,7 @@ dispatch cost.
 | a desktop app (LWJGL, OpenGL) | `glow-core` + `glam-opengl-lwjgl` |
 | a desktop app (LWJGL, OpenGL ES) | `glow-core` + `glam-opengles-lwjgl` |
 | an Android app | `glow-core` + `glam-opengles-android` |
-| a platform-independent library of rendering code | `glow-core` only (compile against `glam-dummy`) |
+| a platform-independent library of rendering code | `glow-core` only — the GL contract rides along at compile time |
 
 Glow is not yet on Maven Central; until then, consume it as a
 [Gradle included build](https://docs.gradle.org/current/userguide/composite_builds.html):
@@ -168,17 +202,41 @@ includeBuild("path/to/Glow")
 
 // build.gradle.kts
 dependencies {
-    implementation("io.github.dualuse:glow-core")
-    runtimeOnly("io.github.dualuse:glam-opengl-lwjgl")   // or your platform's provider
+    implementation("io.github.dualuse.glow:glow-core")
+    runtimeOnly("io.github.dualuse.glow:glam-opengl-lwjgl")   // or your platform's provider
 }
 ```
+
+That really is all — including for code that calls GL directly (`glClear(...)`,
+`glViewport(...)` — the intertwined style shown above). Those static methods live in `GLMethods`,
+a class every provider ships under the same fully-qualified name; `glow-core` re-exports its
+throwing contract version (from `glam-api`, via `compileOnlyApi`) to your **compile** classpath,
+and at runtime the `runtimeOnly` provider — and only it — answers the calls. Keep **exactly one**
+provider on the runtime classpath: with two, the JVM silently picks whichever comes first.
+
+### If the wiring goes wrong
+
+The provider swap has exactly three failure modes, and each announces itself:
+
+| Symptom | Cause and fix |
+|---|---|
+| `NoClassDefFoundError: io/github/dualuse/glow/GLMethods` | No glam artifact is on the **runtime** classpath at all. Add exactly one provider (`runtimeOnly` or `implementation`). |
+| `MissingProviderException` | `glam-api` answered the call: either no real provider is present, or `glam-api` sits *before* it on the runtime classpath (it belongs on the compile classpath only). The exception message lists every `GLMethods` it can see, in resolution order. |
+| Wrong backend, or odd behavior with two providers | The JVM silently uses the first `GLMethods` on the classpath. Ask Glow: [`Glam.active()`](glow-core/src/main/java/io/github/dualuse/glow/Glam.java) names the winner, `Glam.installed()` lists all candidates in order. (Glow also logs the winner once at JUL `CONFIG` level when its objects first load.) |
+
+One structural rule follows from the same-class-name trick: **classpath only.** glow-core and the
+glam artifacts share one Java package by design, which the JPMS module path rejects as a split
+package — run Glow from the classpath (the default for Gradle and Maven applications, and for
+Android).
 
 Three things Glow deliberately does **not** do for you (they belong to your platform layer):
 
 1. **Windows and contexts.** Bring your own — GLFW, `AWTGLCanvas` (lwjgl3-awt), SWT `GLCanvas`,
    Android `GLSurfaceView`. The [`glow-demo`](glow-demo/) shells show a working pattern for each.
 2. **The GL thread.** Construct Glow objects anywhere (they're context-free until first use), but
-   bind/use/draw on the thread that owns the current context — the same rule as raw GL.
+   bind/use/draw on the thread that owns the current context — the same rule as raw GL. And like
+   raw GL, Glow adds no locks: objects are not thread-safe, so hand-offs between threads need the
+   usual happens-before, and nothing may mutate an object while the GL thread flushes it.
 3. **Exotic GL.** The wrapped surface is the bread-and-butter ~GL 2.x/3.x set. For anything
    beyond it, call your platform binding directly, right next to Glow code — that's a supported
    style, not a workaround.
@@ -237,8 +295,10 @@ re-enqueues its own remainder.
 | framebuffer | [`GLFramebuffer`](glow-core/src/main/java/io/github/dualuse/glow/GLFramebuffer.java) | deferred attachments; attaching flushes the attachee's storage |
 | renderbuffer | [`GLRenderbuffer`](glow-core/src/main/java/io/github/dualuse/glow/GLRenderbuffer.java) | deferred storage, incl. multisample |
 | buffer object (VBO) | [`GLBuffer`](glow-core/src/main/java/io/github/dualuse/glow/GLBuffer.java) | deferred `bufferData` from raw bytes or recorders |
-| vertex array object | [`GLVertexArray`](glow-core/src/main/java/io/github/dualuse/glow/GLVertexArray.java) | a true VAO; captures pointers from a recorded layout |
-| — vertex recording | [`VertexData`](glow-core/src/main/java/io/github/dualuse/glow/VertexData.java) | fluent typed writes, **layout inferred**; draws client-side *or* feeds VBO/VAO |
+| vertex arrays (GL 2.x model) | [`GLVertexAttribPointers`](glow-core/src/main/java/io/github/dualuse/glow/GLVertexAttribPointers.java) | pointers re-applied per draw; composes VBOs and client-memory recordings, freely mixed — **all vertex GL lives here** |
+| vertex array object | [`GLVertexArray`](glow-core/src/main/java/io/github/dualuse/glow/GLVertexArray.java) | a true VAO (its subclass); VBOs only, captured once at first bind |
+| immediate mode | [`GLPrimitives`](glow-core/src/main/java/io/github/dualuse/glow/GLPrimitives.java) | glBegin/glEnd rebuilt: mode + scope + the classic `vertex*`/`color*` vocabulary; `end()` draws |
+| — vertex recording | [`VertexData`](glow-core/src/main/java/io/github/dualuse/glow/VertexData.java) | fluent typed writes, **layout inferred** — a pure data holder (zero GL); feeds the composers above |
 | — index recording | [`ElementData`](glow-core/src/main/java/io/github/dualuse/glow/ElementData.java) | `face/quad/polygon` sugar, automatic index type |
 | — data traits | [`data/`](glow-core/src/main/java/io/github/dualuse/glow/data/) | `TextureSource`, `VertexSource`, `ElementSource`, `FlowControl`, writer traits |
 | — typed enums | [`model/`](glow-core/src/main/java/io/github/dualuse/glow/model/) | `StorageType`, `PixelType`, `ComponentType` — GL-named, raw value carried |
@@ -258,14 +318,14 @@ glow-*   →  "GL Object Wrappers" — the high-level, backend-agnostic layer
 ```
 
 Every `glam-*` provider publishes the *same* class (`io.github.dualuse.glow.GLMethods`) with the
-same 102 static methods; `glow-core` compiles against the throwing `glam-dummy` contract, and the
+same 118 static methods; `glow-core` compiles against the throwing `glam-api` contract, and the
 provider on your runtime classpath supplies the real calls. A build-time parity check
 (`./gradlew checkGlamParity`) makes divergence a build failure instead of a runtime surprise.
 
 | Module | Role | Details |
 |---|---|---|
 | [glam-constants](glam-constants/README.md) | the canonical `GLConstants`/`GLErrors` token values — defined exactly once | base project of every provider |
-| [glam-dummy](glam-dummy/README.md) | **the contract**: the full `GLMethods` surface, throwing | what `glow-core` compiles against; the tripwire the tests use |
+| [glam-api](glam-api/README.md) | **the contract**: the full `GLMethods` surface, throwing | what `glow-core` compiles against; the tripwire the tests use |
 | [glam-opengl-lwjgl](glam-opengl-lwjgl/README.md) | desktop OpenGL provider (LWJGL 3) | 2.1 compat up to core profiles; macOS quirks handled |
 | [glam-opengles-lwjgl](glam-opengles-lwjgl/README.md) | OpenGL ES provider (LWJGL 3) | ES 2.0 base, ES 3.0 for VAOs/blit/texStorage |
 | [glam-opengles-android](glam-opengles-android/README.md) | Android GLES provider | 1:1 delegation to `android.opengl.GLES20/30` |
@@ -281,7 +341,7 @@ provider on your runtime classpath supplies the real calls. A build-time parity 
 
 Glow's promises are tested, not asserted:
 
-* **The deferral contract is a test.** The suite runs against `glam-dummy`, where every GL entry
+* **The deferral contract is a test.** The suite runs against `glam-api`, where every GL entry
   point throws — proving configuration performs no hidden GL work and GL is touched exactly at
   bind/use/draw ([`DeferralContractTest`](glow-core/src/test/java/io/github/dualuse/glow/DeferralContractTest.java)).
 * **Backend parity is a build failure.** `checkGlamParity` diffs every provider's signatures
@@ -299,6 +359,8 @@ shells. Run from the repo root (each opens a window; `-Pframes=120` auto-closes)
 | Command | Scene | Shows |
 |---|---|---|
 | `./gradlew :glow-demo:runHelloTriangle` | `SpinningTriangle` | the README triangle — `GLProgram` + `VertexData`, GL 2.1 |
+| `./gradlew :glow-demo:runImmediate` | `ImmediateTriangle` | glBegin/glEnd via `GLPrimitives` — `vertex2f`/`color3f` respecified every frame, `end()` draws |
+| `./gradlew :glow-demo:runDynamicColors` | `DynamicColors` | mixed composition — static VBO positions + live client-memory colors |
 | `./gradlew :glow-demo:runVertexArray` | `VertexArrayTriangle` | the same triangle on a **3.2 core profile** via `GLBuffer` + `GLVertexArray` |
 | `./gradlew :glow-demo:runIndexedMesh` | `IndexedCube` | a rotating cube from `ElementData.quad()` faces |
 | `./gradlew :glow-demo:runTexture` | `CheckerboardTexture` | procedural checkerboard through `TextureDataRGBA` → `GLTexture` |
@@ -311,4 +373,5 @@ shells. Run from the repo root (each opens a window; `-Pframes=120` auto-closes)
 
 ## License
 
-To be decided.
+[MIT](LICENSE) — use it, extend it, ship it; just keep the copyright and permission notice with
+copies and substantial portions.

@@ -14,4 +14,6 @@ dependencies {
 
     implementation("org.lwjgl", "lwjgl")
     implementation("org.lwjgl", "lwjgl-opengles")
+
+    testImplementation(libs.junit)
 }

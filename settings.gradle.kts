@@ -32,7 +32,7 @@ include("glam-constants")
 include("glam-opengles-android")
 include("glam-opengles-lwjgl")
 include("glam-opengl-lwjgl")
-include("glam-dummy")
+include("glam-api")
 include("glow-core")
 include("glow-app")
 

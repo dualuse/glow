@@ -6,7 +6,6 @@ import io.github.dualuse.glow.data.VertexWriter;
 import java.nio.ByteBuffer;
 import java.util.function.Supplier;
 
-import static io.github.dualuse.glow.GLMethods.*;
 import static io.github.dualuse.glow.GLConstants.*;
 import static java.nio.ByteBuffer.allocateDirect;
 import static java.nio.ByteOrder.nativeOrder;
@@ -31,45 +30,52 @@ import static java.nio.ByteOrder.nativeOrder;
  *   glVertexAttribPointer(texCoordLoc, 2, GL_FLOAT, false, (3+2)*4, buffer.position(3*4));
  *   glDrawArrays(GL_TRIANGLES, 0, n);
  * </pre>
- * Instead, {@code VertexData} accepts typed attribute values and records data and layout in one go:
+ * Instead, {@code VertexData} accepts typed attribute values and records data and layout in one
+ * go. It is a <b>pure data holder</b> — it performs no GL call whatsoever; drawing is the
+ * business of the composition classes it plugs into:
  * <pre>
- *   VertexData triangle = new VertexData(GL_TRIANGLES)
+ *   VertexData triangle = new VertexData()
  *       .attrib3f(position, x0, y0, z0).attrib2f(texCoord, u0, v0)
  *       .attrib3f(position, x1, y1, z1).attrib2f(texCoord, u1, v1)
  *       ...;
- *   triangle.drawArrays();                       // client arrays, the GL 2.x way
+ *
+ *   GLVertexAttribPointers mesh = new GLVertexAttribPointers(triangle);
+ *   mesh.drawArrays(GL_TRIANGLES);               // client arrays, the GL 2.x way
  * </pre>
  * As a {@link VertexSource} the same recording can instead be uploaded into a
  * {@link GLBuffer VBO} and wired into a {@link GLVertexArray VAO} for core-profile drawing —
  * one recorder, both worlds:
  * <pre>
  *   GLBuffer vbo      = new GLBuffer().bufferData(triangle, GLBuffer.Usage.STATIC_DRAW);
- *   GLVertexArray vao = new GLVertexArray(vbo, triangle);
+ *   GLVertexArray vao = new GLVertexArray(vbo);   // the vbo retained the layout at the handoff
  *   vao.drawArrays(GL_TRIANGLES);
  * </pre>
  * Attribute locations are read at draw/configure time; use the program once
  * ({@link GLProgram#useProgram()}) beforehand so its {@link GLAttrib} handles are resolved —
  * exactly the ordering raw OpenGL requires of {@code glVertexAttribPointer}.
+ * <p>
+ * The inference needs a <b>regular</b> recording: the same attribute-write sequence for every
+ * vertex (or one contiguous bulk write per attribute). An irregular recording — attributes
+ * reordered, skipped, or written twice per vertex — throws {@link IllegalStateException} at the
+ * write that breaks the pattern, instead of silently inferring a broken layout. Attributes are
+ * identified by handle identity; {@link GLProgram#getAttrib} returns the same handle for the
+ * same name, so distinct handles for one location only arise when constructed by hand.
  */
 public class VertexData implements VertexWriter<VertexData>, VertexSource {
-    static final int MAX_ATTRIBS = 32, GROWTH_FACTOR = 2, INITIAL = 16*4, INVALID_MODE = -1;
+    static final int MAX_ATTRIBS = 32, GROWTH_FACTOR = 2, INITIAL = 16*4;
     static ByteBuffer malloc(int size) { return allocateDirect(size).order(nativeOrder()); }
     static<T> T[] fill(T[] t, Supplier<T> s) { for (int i = 0; i<t.length; i++) t[i]=s.get(); return t; }
 
     ////////////////////////////////////////////////////////////////////////////////////////////////
 
-    /** Creates a recorder without a primitive mode; pass one to {@link #drawArrays(int)} or {@link #begin(int)}. */
-    public VertexData() { this.mode = INVALID_MODE; }
-    /** Creates a recorder with a default primitive mode (e.g. {@code GL_TRIANGLES}) used by {@link #end()}/{@link #drawArrays()}. */
-    public VertexData(int mode) { this.mode = mode; }
+    /** Creates a recorder — a pure data holder: the primitive mode belongs to the draw call. */
+    public VertexData() { }
 
     /*******/
     private ByteBuffer buffer = malloc(INITIAL); // the ByteBuffer written to
     private AttribLayout[] attributes = fill(new AttribLayout[MAX_ATTRIBS], AttribLayout::new);
     private static class AttribLayout { GLAttrib attribute; int last, stride, count, dim, type; boolean norm; }
     /*******/
-
-    private int mode;
 
     /** Prepares the recorder to write a specified attribute type to it and returns the buffer to write to. */
     public ByteBuffer buffer(GLAttrib loc, int type, boolean normalized, int dim, int count) {
@@ -87,7 +93,11 @@ public class VertexData implements VertexWriter<VertexData>, VertexSource {
         //memorize attribute memory layout
         final AttribLayout layout = attributes[index];
 
-        layout.stride = count>1?size:layout.count==0?0:position-layout.last; //stride = current and previous buffer access position
+        final int stride = count>1?size:layout.count==0?0:position-layout.last; //stride = current and previous buffer access position
+        if (layout.count>1 && stride!=layout.stride) //an established stride must stay constant — anything else is an irregular recording the inference cannot represent
+            throw new IllegalStateException("irregular recording for attribute '"+layout.attribute.name+"': stride changed from "
+                    +layout.stride+" to "+stride+" — write the same attribute sequence for every vertex");
+        layout.stride = stride;
 
         layout.norm = normalized;
         layout.type = type;
@@ -99,18 +109,9 @@ public class VertexData implements VertexWriter<VertexData>, VertexSource {
         return buffer;
     }
 
-    /** clears the contents and starts a new vertex data recording with a specified primitive mode in mind */
-    public VertexData begin(int mode) { return reset(mode); }
-    public VertexData begin() { return reset(mode); }
-
-    /** ends a vertex data recording and immediately issues a draw call if a primitive mode has been configured */
-    public void end() { if (mode>=0) drawArrays(mode,0,count()); }
-
     /** clears the recording's underlying ByteBuffer as well as all attribute layout information */
-    public VertexData reset() { return reset(mode); };
-    public VertexData reset(int mode) {
+    public VertexData reset() {
         buffer.clear();
-        this.mode = mode;
 
         for (AttribLayout a: attributes) { // revert all to initial values
             a.last = a.stride = a.count = a.dim = a.type = 0;
@@ -118,6 +119,23 @@ public class VertexData implements VertexWriter<VertexData>, VertexSource {
         }
 
         return this;
+    }
+
+    /**
+     * Throws unless every recorded attribute has the same vertex count — a recording that stops
+     * mid-vertex is always a bug in begin/end-style use; {@link #count()} would silently drop the
+     * incomplete tail. (Package-private: {@code GLPrimitives}' end-of-painting calls this before
+     * drawing.)
+     */
+    void requireRegular() {
+        int expected = 0;
+        for (AttribLayout a : attributes)
+            if (a.attribute != null && a.count > expected) expected = a.count;
+
+        for (AttribLayout a : attributes)
+            if (a.attribute != null && a.count != expected)
+                throw new IllegalStateException("ended mid-vertex: attribute '" + a.attribute.name
+                        + "' has " + a.count + " of " + expected + " vertices");
     }
 
 
@@ -136,7 +154,7 @@ public class VertexData implements VertexWriter<VertexData>, VertexSource {
     /** @return a read-only view of the recorded interleaved bytes (position 0, limit = bytes written) */
     @Override
     public ByteBuffer data() {
-        ByteBuffer view = buffer.duplicate().order(buffer.order()); // duplicate() resets byte order — restore it
+        ByteBuffer view = buffer.asReadOnlyBuffer().order(buffer.order()); // actually read-only — and the view resets byte order: restore it
         view.flip();
         return view;
     }
@@ -150,52 +168,12 @@ public class VertexData implements VertexWriter<VertexData>, VertexSource {
     }
 
 
-    //////////////////// DRAWING (client arrays, GL 2.x style) ////////////////////////////////////
-
-    public VertexData drawArrays() { return drawArrays(mode,0,count()); }
-    public VertexData drawArrays(int mode) { return drawArrays(this.mode=mode,0,count()); }
-
-    /** Invokes glDrawArrays using the recorded data and layout, directly from client memory. */
-    public VertexData drawArrays(int mode, int first, int count) {
-        if (count>count()) throw new ArrayIndexOutOfBoundsException(count);
-
-        int last = buffer.position();
-        for (AttribLayout a : attributes)
-            if (a.attribute != null) {
-                glEnableVertexAttribArray(a.attribute.location);
-                glVertexAttribPointer(a.attribute.location, a.dim, a.type, a.norm, a.stride,
-                        buffer.position(a.last -(a.count-1)*a.stride));
-            }
-
-        glDrawArrays(mode, first, count);
-
-        for (AttribLayout a : attributes)
-            if (a.attribute != null)
-                glDisableVertexAttribArray(a.attribute.location);
-
-        buffer.position(last);
-        return this;
-    }
-
-    /** Invokes glDrawElements with the given index source, using the recorded data and layout from client memory. */
-    public VertexData drawElements(int mode, io.github.dualuse.glow.data.ElementSource elements) {
-        int last = buffer.position();
-        for (AttribLayout a : attributes)
-            if (a.attribute != null) {
-                glEnableVertexAttribArray(a.attribute.location);
-                glVertexAttribPointer(a.attribute.location, a.dim, a.type, a.norm, a.stride,
-                        buffer.position(a.last -(a.count-1)*a.stride));
-            }
-
-        glDrawElements(mode, elements.count(), elements.type(), elements.data());
-
-        for (AttribLayout a : attributes)
-            if (a.attribute != null)
-                glDisableVertexAttribArray(a.attribute.location);
-
-        buffer.position(last);
-        return this;
-    }
+    /**
+     * The raw recording buffer, for {@link GLVertexAttribPointers}' zero-allocation client-pointer
+     * path (package-private on purpose: {@code VertexData} itself performs no GL work — drawing
+     * this recording is entirely the composition classes' business).
+     */
+    ByteBuffer raw() { return buffer; }
 
 
     //////////////////// HELPER METHODS ////////////////////////////////////////////////////////////

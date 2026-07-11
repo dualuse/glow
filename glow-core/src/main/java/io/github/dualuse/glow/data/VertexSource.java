@@ -8,11 +8,11 @@ import java.nio.ByteBuffer;
  * A CPU-side provider of vertex data plus its memory layout, decoupled from any GL buffer object —
  * the vertex-side sibling of {@link TextureSource}.
  * <p>
- * A {@code VertexSource} can be consumed by {@link io.github.dualuse.glow.GLBuffer#bufferData
- * GLBuffer} (upload the bytes into a VBO) and by
- * {@link io.github.dualuse.glow.GLVertexArray#vertexAttribPointers GLVertexArray} (configure a
- * VAO's attribute pointers from the recorded layout) — or drawn directly from client memory the
- * GL&nbsp;2.x way, as {@link io.github.dualuse.glow.VertexData} does.
+ * A {@code VertexSource} is handed off to a {@link io.github.dualuse.glow.GLBuffer#bufferData
+ * GLBuffer}, which copies the bytes <em>and</em> the layout/count into its own staging space —
+ * a {@link io.github.dualuse.glow.GLVertexArray} then configures its attribute pointers from the
+ * buffer alone, and the source is free to be reset and refilled. Or it is drawn directly from
+ * client memory the GL&nbsp;2.x way, as {@link io.github.dualuse.glow.VertexData} does.
  */
 public interface VertexSource {
 

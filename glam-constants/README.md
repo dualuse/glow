@@ -4,7 +4,7 @@ The common base of every `glam-*` provider:
 [`GLConstants`](src/main/java/io/github/dualuse/glow/GLConstants.java) and
 [`GLErrors`](src/main/java/io/github/dualuse/glow/GLErrors.java) hold the raw Khronos token values
 of the GLAM contract — **defined exactly once, here, and nowhere else**. Every provider and the
-[`glam-dummy`](../glam-dummy/README.md) contract depend on this module and implement both
+[`glam-api`](../glam-api/README.md) contract depend on this module and implement both
 interfaces; [`glow-core`](../glow-core/README.md) re-exposes it to applications. For the
 architecture this slots into, start at the [root README](../README.md#project-structure).
 
@@ -20,7 +20,7 @@ than per-provider copies:
 * **An IDE-friendly project dependency.** Constants resolve like any other class: one place to
   navigate to, one Javadoc, no "which copy am I looking at?" ambiguity.
 * **`api`-exposed wherever they're needed.** Every provider declares
-  `api(project(":glam-constants"))` (e.g. [glam-dummy](../glam-dummy/build.gradle.kts),
+  `api(project(":glam-constants"))` (e.g. [glam-api](../glam-api/build.gradle.kts),
   [glam-opengl-lwjgl](../glam-opengl-lwjgl/build.gradle.kts)), and so does
   [`glow-core`](../glow-core/build.gradle.kts) — so application code can
   `import static io.github.dualuse.glow.GLConstants.*` without ever naming this module, and even
@@ -46,4 +46,4 @@ GL ES share its value and meaning.** If it does, add it to the fitting group (ES
 carry an `// ES 3.0+` comment, as the existing ones do). If it doesn't — it is desktop-only,
 extension-specific, or differently valued across the APIs — it belongs to the platform binding at
 the call site, not to the contract. When a new constant accompanies a new GL *method*, see the
-[glam-dummy checklist](../glam-dummy/README.md) for the rest of the change.
+[glam-api checklist](../glam-api/README.md) for the rest of the change.

@@ -18,6 +18,13 @@ public interface TextureSource {
 	/**
 	 * Copies the given sub-rectangle of this source into {@code to}, packing each row to
 	 * {@code bytesPerLine}, and returns the buffer written to (which may or may not be {@code to}).
+	 * <p>
+	 * <b>Position/limit contract:</b> the returned buffer comes back <em>unflipped</em> — the
+	 * payload occupies it from index {@code 0} to its {@code position}, which sits at the end of
+	 * the written bytes. The caller ({@code GLTexture}) flips it before handing it to GL; a source
+	 * returning an already-flipped, read-ready buffer (position {@code 0}) would be silently
+	 * truncated to a zero-byte upload by that flip. The buffer must also be a <em>direct</em> NIO
+	 * buffer — it goes straight into {@code glTexImage2D}/{@code glTexSubImage2D}.
 	 */
 	ByteBuffer grab(int x, int y, int width, int height, ByteBuffer to, int bytesPerLine);
 	

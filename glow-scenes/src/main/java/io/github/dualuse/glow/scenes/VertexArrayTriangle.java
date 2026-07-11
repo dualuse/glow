@@ -43,8 +43,8 @@ public class VertexArrayTriangle implements Scene {
             .attrib2f(position,  0.6, -0.5).attrib3f(color, 0, 1, 0)
             .attrib2f(position,  0.0,  0.7).attrib3f(color, 0, 0, 1);
 
-    final GLBuffer vbo      = new GLBuffer().bufferData(triangle, GLBuffer.Usage.STATIC_DRAW); // ...uploaded to a VBO
-    final GLVertexArray vao = new GLVertexArray(vbo, triangle); // layout + count captured into a real VAO
+    final GLBuffer vbo      = new GLBuffer().bufferData(triangle, GLBuffer.Usage.STATIC_DRAW); // ...handed off to a VBO
+    final GLVertexArray vao = new GLVertexArray(vbo); // the vbo retained the layout + count at the handoff
 
     @Override
     public void render(int width, int height, double seconds) {

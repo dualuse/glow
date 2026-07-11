@@ -15,6 +15,19 @@ public class TextureDataRGBATest {
     }
 
     @Test
+    public void grabHonorsThePositionContract_payloadEndsAtPositionUnflipped() {
+        TextureDataRGBA source = new TextureDataRGBA(2, 2, new int[]{ 1, 2, 3, 4 }, 0, 2);
+        ByteBuffer target = buffer(64);
+
+        ByteBuffer grabbed = source.grab(0, 0, 2, 2, target, 2 * Integer.BYTES);
+
+        // the TextureSource contract: return unflipped, position at the end of the written
+        // payload — GLTexture flips before upload, so a read-ready buffer would upload 0 bytes
+        assertSame(target, grabbed);
+        assertEquals(2 * 2 * Integer.BYTES, grabbed.position());
+    }
+
+    @Test
     public void fullWidthGrabIsVerbatim() {
         int[] rgba = { 1, 2, 3, 4 };                            // 2x2, scan == width
         TextureDataRGBA source = new TextureDataRGBA(2, 2, rgba, 0, 2);

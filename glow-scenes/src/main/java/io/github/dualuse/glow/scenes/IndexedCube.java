@@ -53,6 +53,8 @@ public class IndexedCube implements Scene {
             .quad(0, 4, 6, 2).quad(1, 3, 7, 5)   // left,   right
             .quad(0, 1, 5, 4).quad(2, 6, 7, 3);  // bottom, top
 
+    final GLVertexAttribPointers mesh = new GLVertexAttribPointers(corners); // the drawer — data holders hold no GL
+
     @Override
     public void render(int width, int height, double seconds) {
         glViewport(0, 0, width, height);
@@ -62,16 +64,17 @@ public class IndexedCube implements Scene {
 
         program.useProgram();
 
-        // a tiny row-major model matrix: spin around Y, tilt around X, scale to fit the viewport
+        // a tiny model matrix: spin around Y, tilt around X, scale to fit the viewport —
+        // listed column by column with transpose=false, since ES 2.0 forbids transpose=true
         float c = (float) cos(seconds), s = (float) sin(seconds);
         float ca = (float) cos(0.6), sa = (float) sin(0.6);
         float k = 0.5f, kx = k * height / (float) width;   // aspect correction on x
-        transform.uniformMatrix4fv(1, true,                // transpose=true: rows below are rows
-                kx * c,      0f,     kx * s,      0f,
-                k * s * sa,  k * ca, -k * c * sa, 0f,
-                -k * s * ca, k * sa, k * c * ca,  0f,
-                0f,          0f,     0f,          1f);
+        transform.uniformMatrix4fv(1, false,
+                kx * c, k * s * sa,  -k * s * ca, 0f,      // column 0
+                0f,     k * ca,      k * sa,      0f,      // column 1
+                kx * s, -k * c * sa, k * c * ca,  0f,      // column 2
+                0f,     0f,          0f,          1f);     // column 3
 
-        corners.drawElements(GL_TRIANGLES, faces);         // client-side indexed draw
+        mesh.drawElements(GL_TRIANGLES, faces);            // client-side indexed draw
     }
 }

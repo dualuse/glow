@@ -23,7 +23,7 @@ public class RenderToTexture implements Scene {
     final GLTexture color = new GLTexture()
             .texParameter(GL_TEXTURE_MIN_FILTER, GL_LINEAR)
             .texParameter(GL_TEXTURE_MAG_FILTER, GL_LINEAR)
-            .texImage2D(0, StorageType.RGBA8,
+            .texImage2D(0, StorageType.RGBA, // unsized RGBA — the ES2-legal internalformat
                     new TextureDataRGBA(FBO_SIZE, FBO_SIZE, new int[FBO_SIZE * FBO_SIZE], 0, FBO_SIZE));
 
     final GLFramebuffer fbo = new GLFramebuffer()
@@ -57,11 +57,13 @@ public class RenderToTexture implements Scene {
     final GLAttrib position = program.getAttrib("position");
     final GLAttrib texcoord = program.getAttrib("texcoord");
 
-    final VertexData quad = new VertexData(GL_TRIANGLE_STRIP)
+    final VertexData quad = new VertexData()
             .attrib2f(position, -0.7, -0.7).attrib2f(texcoord, 0, 0)
             .attrib2f(position,  0.7, -0.7).attrib2f(texcoord, 1, 0)
             .attrib2f(position, -0.7,  0.7).attrib2f(texcoord, 0, 1)
             .attrib2f(position,  0.7,  0.7).attrib2f(texcoord, 1, 1);
+
+    final GLVertexAttribPointers mesh = new GLVertexAttribPointers(quad); // the drawer — VertexData holds no GL
 
     @Override
     public void render(int width, int height, double seconds) {
@@ -79,6 +81,6 @@ public class RenderToTexture implements Scene {
         program.useProgram();
         angle.uniform1f((float) seconds * -0.3f);
         sampler.uniform1i(0);                                  // 'color' is still bound on unit 0
-        quad.drawArrays();
+        mesh.drawArrays(GL_TRIANGLE_STRIP);
     }
 }

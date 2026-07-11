@@ -30,8 +30,8 @@ public interface VertexWriter<T extends VertexWriter<T>> {
     private void bufferfv(GLAttrib loc, int dim, float[] values) {
         assert values.length % dim == 0;
         ByteBuffer b = bufferf(loc,dim,values.length/dim);
-        b.position(b.position()+values.length*Float.BYTES);
-        b.asFloatBuffer().put(values);
+        b.asFloatBuffer().put(values); // the view is anchored at the reserved slot — write first,
+        b.position(b.position()+values.length*Float.BYTES); // then advance the recording cursor past it
     }
 
     // todo add more typed attrib specifying functions here, see https://www.khronos.org/registry/OpenGL-Refpages/gl4/html/glVertexAttrib.xhtml

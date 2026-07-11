@@ -41,10 +41,12 @@ public class SpinningTriangle implements Scene {
     final GLAttrib position = program.getAttrib("position");
     final GLAttrib color    = program.getAttrib("color");
 
-    final VertexData triangle = new VertexData(GL_TRIANGLES)
+    final VertexData triangle = new VertexData()
             .attrib2f(position, -0.6, -0.5).attrib3f(color, 1, 0, 0)
             .attrib2f(position,  0.6, -0.5).attrib3f(color, 0, 1, 0)
             .attrib2f(position,  0.0,  0.7).attrib3f(color, 0, 0, 1);
+
+    final GLVertexAttribPointers mesh = new GLVertexAttribPointers(triangle); // the drawer — VertexData holds no GL
 
     /** Clears the viewport and draws the triangle rotated by {@code seconds} radians. */
     @Override
@@ -55,6 +57,6 @@ public class SpinningTriangle implements Scene {
 
         program.useProgram();                    // lazily compiles, links, resolves locations
         angle.uniform1f((float) seconds);
-        triangle.drawArrays();                   // enables pointers, glDrawArrays, disables
+        mesh.drawArrays(GL_TRIANGLES);           // enables pointers, glDrawArrays, disables
     }
 }

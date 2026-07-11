@@ -17,8 +17,10 @@ import static io.github.dualuse.glow.GLMethods.glShaderSource;
 import static io.github.dualuse.glow.GLMethods.glUseProgram;
 import static io.github.dualuse.glow.GLConstants.*;
 
-import java.util.ArrayDeque;
-import java.util.Queue;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 
 /**
  * A shader program: a set of {@link GLShader}s that are lazily created, compiled, attached and
@@ -42,15 +44,19 @@ public class GLProgram {
     /** The shader stages that make up this program. */
     final public GLShader sources[];
     protected int program = 0, info[] = { 0 };
-    /** Uniform/attribute handles awaiting location resolution on the next {@link #useProgram()}. */
-    protected Queue<Input> parameters = new ArrayDeque<>();
+    /** Every uniform/attribute handle registered so far — (re)resolved against the linked program. */
+    protected List<Input> parameters = new ArrayList<>();
+    private int resolved = 0; // how many of them are resolved against the *current* program
 
     public GLProgram(GLShader... components) { this.sources = components.clone(); }
 
-    /** @return a handle for the named uniform, resolved on the next {@link #useProgram()}. */
-    public GLUniform getUniform(String name) { return new GLUniform(this, name); }
-    /** @return a handle for the named attribute, resolved on the next {@link #useProgram()}. */
-    public GLAttrib getAttrib(String name) { return new GLAttrib(this, name); }
+    private final Map<String, GLUniform> uniforms = new HashMap<>();
+    private final Map<String, GLAttrib> attribs = new HashMap<>();
+
+    /** @return the handle for the named uniform — the <em>same instance</em> for the same name — resolved on the next {@link #useProgram()}. */
+    public GLUniform getUniform(String name) { return uniforms.computeIfAbsent(name, n -> new GLUniform(this, n)); }
+    /** @return the handle for the named attribute — the <em>same instance</em> for the same name, so recorders keying on handle identity (like {@link VertexData}) always see one attribute — resolved on the next {@link #useProgram()}. */
+    public GLAttrib getAttrib(String name) { return attribs.computeIfAbsent(name, n -> new GLAttrib(this, n)); }
 
     /**
      * Lazy create, compile and link program.
@@ -59,27 +65,39 @@ public class GLProgram {
      **/
     public int getProgram() {
         if (program == 0) {
-            program = glCreateProgram(); // create the program
+            int handle = glCreateProgram(); // create the program
 
-            for (GLShader source: sources) { // iterate through shaders and create, compile, attach and delete shaders
-                int shader = glCreateShader(source.type);
+            try {
+                for (GLShader source: sources) { // iterate through shaders and create, compile, attach and delete shaders
+                    int shader = glCreateShader(source.type);
 
-                glShaderSource(shader, source.code); // add the source code to the shader and compile it
-                glCompileShader(shader); //todo retain shaders if compiled once instead of deleting
+                    glShaderSource(shader, source.code); // add the source code to the shader and compile it
+                    glCompileShader(shader); //todo retain shaders if compiled once instead of deleting
 
-                glGetShaderiv(shader, GL_COMPILE_STATUS, info,0);
-                if (info[0]==GL_FALSE) //check COMPILE_STATUS
-                    throw new RuntimeException("Shader Info Log: "+glGetShaderInfoLog(shader)+" @ "+source.code);
+                    glGetShaderiv(shader, GL_COMPILE_STATUS, info,0);
+                    if (info[0]==GL_FALSE) { //check COMPILE_STATUS
+                        String log = glGetShaderInfoLog(shader);
+                        glDeleteShader(shader);
+                        throw new RuntimeException("Shader Info Log: "+log+" @ "+source.code);
+                    }
 
-                glAttachShader(program, shader);
-                glDeleteShader(shader);
+                    glAttachShader(handle, shader);
+                    glDeleteShader(shader);
+                }
+
+                // link the program
+                glLinkProgram(handle);
+                glGetProgramiv(handle, GL_LINK_STATUS, info,0);
+                if (info[0]==GL_FALSE) //check LINK_STATUS
+                    throw new RuntimeException("Program Info Log: "+glGetProgramInfoLog(handle));
+            } catch (RuntimeException failure) { // discard the half-built program: keeping it would
+                try { glDeleteProgram(handle); }  // poison every later use with a never-linked handle
+                catch (RuntimeException cleanup) { failure.addSuppressed(cleanup); }
+                throw failure;
             }
 
-            // link the program
-            glLinkProgram(program);
-            glGetProgramiv(program, GL_LINK_STATUS, info,0);
-            if (info[0]==GL_FALSE) //check LINK_STATUS
-                throw new RuntimeException("Program Info Log: "+glGetProgramInfoLog(program));
+            program = handle; // only a successfully linked program is retained
+            resolved = 0;     // a fresh program: every registered handle re-resolves on next use
         }
         return program;
     }
@@ -87,23 +105,31 @@ public class GLProgram {
     /**
      * Makes this program current ({@code glUseProgram}), linking it lazily via {@link #getProgram()}
      * on first use, then resolves the GL location of every uniform/attribute handle registered so
-     * far. Resolution happens once per handle; subsequent calls only re-issue {@code glUseProgram}.
+     * far. Resolution happens once per handle <em>per linked program</em> — after {@link #delete()}
+     * and re-link, every handle re-resolves, so retained handles never go stale.
      */
     public void useProgram() {
         glUseProgram( getProgram() );
 
-        // resolve known uniforms & attributes
-        while (!parameters.isEmpty())
-            parameters.remove().getLocation(this);
+        // resolve registered uniforms & attributes — including re-resolution after delete()/re-link
+        while (resolved < parameters.size())
+            parameters.get(resolved++).getLocation(this);
     }
 
     public int getUniformLocation(String name) { return glGetUniformLocation(getProgram(),name); }
     public int getAttribLocation(String name) { return glGetAttribLocation(getProgram(),name); }
 
-    /** Deletes the GL program object; the next use lazily re-creates, re-compiles and re-links. */
-    public void deleteProgram() {
-        glDeleteProgram(this.program);
-        this.program = 0;
+    /**
+     * Deletes the GL program object (if created) and blanks the wrapper; the next use lazily
+     * re-creates, re-compiles, re-links, and re-resolves every registered uniform/attribute
+     * handle. Call on the GL thread — and note that retained handles keep their old locations
+     * until that next {@link #useProgram()}. (Named {@code delete()} like every Glow wrapper's
+     * lifecycle method.)
+     */
+    public void delete() {
+        if (program != 0)
+            glDeleteProgram(program);
+        program = 0;
     }
 
 }

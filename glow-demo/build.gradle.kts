@@ -69,6 +69,8 @@ fun registerDemo(taskName: String, demoClass: String, startOnFirstThread: Boolea
     }
 
 registerDemo("runHelloTriangle",     "io.github.dualuse.glow.demo.HelloTriangleDemo",     true)
+registerDemo("runImmediate",         "io.github.dualuse.glow.demo.ImmediateDemo",         true)
+registerDemo("runDynamicColors",     "io.github.dualuse.glow.demo.DynamicColorsDemo",     true)
 registerDemo("runVertexArray",       "io.github.dualuse.glow.demo.VertexArrayDemo",       true)
 registerDemo("runIndexedMesh",       "io.github.dualuse.glow.demo.IndexedMeshDemo",       true)
 registerDemo("runTexture",           "io.github.dualuse.glow.demo.TextureDemo",           true)

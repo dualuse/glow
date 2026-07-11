@@ -24,6 +24,8 @@ One Gradle task per demo, defined in [build.gradle.kts](build.gradle.kts); run f
 | Task | Scene | Shell / context |
 |---|---|---|
 | `:glow-demo:runHelloTriangle` | `SpinningTriangle` | GLFW, GL 2.1 |
+| `:glow-demo:runImmediate` | `ImmediateTriangle` | GLFW, GL 2.1 |
+| `:glow-demo:runDynamicColors` | `DynamicColors` | GLFW, GL 2.1 |
 | `:glow-demo:runVertexArray` | `VertexArrayTriangle` | GLFW, **GL 3.2 core** |
 | `:glow-demo:runIndexedMesh` | `IndexedCube` | GLFW, GL 2.1 |
 | `:glow-demo:runTexture` | `CheckerboardTexture` | GLFW, GL 2.1 |

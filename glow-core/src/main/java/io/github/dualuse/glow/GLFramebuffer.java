@@ -39,7 +39,17 @@ public class GLFramebuffer extends GLObject {
         DEPTH_STENCIL_ATTACHMENT(GL_DEPTH_STENCIL_ATTACHMENT);
         final public int attachment;
 
-        public Attachment plus(int offset) { return Attachment.values()[ordinal()+offset]; }
+        /**
+         * @return the color attachment {@code offset} slots after this one
+         *         ({@code COLOR_ATTACHMENT0.plus(2) == COLOR_ATTACHMENT2}) — stepping is defined
+         *         for color attachments only and never silently walks into depth/stencil
+         */
+        public Attachment plus(int offset) {
+            int index = ordinal() + offset;
+            if (ordinal() > COLOR_ATTACHMENT7.ordinal() || index < 0 || index > COLOR_ATTACHMENT7.ordinal())
+                throw new IllegalArgumentException(this + " plus " + offset + " is not a color attachment");
+            return Attachment.values()[index];
+        }
         Attachment(int attachmentConstant) { this.attachment = attachmentConstant; }
     }
 

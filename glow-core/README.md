@@ -2,7 +2,7 @@
 
 The library itself: every class an application touches lives here, in one package
 (`io.github.dualuse.glow`) plus two support packages (`data/`, `model/`). It has **zero platform
-dependencies** — it compiles against the throwing [`glam-dummy`](../glam-dummy/README.md) contract
+dependencies** — it compiles against the throwing [`glam-api`](../glam-api/README.md) contract
 and runs against whichever real `glam-*` provider is on the classpath.
 
 This document is the tour: the lifecycle every wrapper shares, the class families, threading, and
@@ -67,12 +67,18 @@ The recorders solve the genuinely tedious parts of GL by *recording what you wri
   [`VertexWriter`](src/main/java/io/github/dualuse/glow/data/VertexWriter.java): typed fluent
   writes (`attrib3f(position, ...)`, `attrib4ub(color, ...)`) go into one growing native buffer,
   and the **interleaved layout — stride, offset, type, normalization — is inferred from the call
-  pattern**. It can draw itself from client memory (`drawArrays`, `drawElements`), GL 2.x style.
+  pattern**. It is a **pure data holder — zero GL calls**: drawing its recording is the business
+  of the composition classes (`GLVertexAttribPointers` and friends) it plugs into.
 * [`ElementData`](src/main/java/io/github/dualuse/glow/ElementData.java) implements
   [`IndexWriter`](src/main/java/io/github/dualuse/glow/data/IndexWriter.java): `face(a,b,c)`,
   `quad(a,b,c,d)`, `polygon(rim...)` — all pure expansions to triangle indices, packed on demand
   with the index type chosen from the largest recorded index (`GL_UNSIGNED_SHORT` while it fits,
   `GL_UNSIGNED_INT` beyond; never byte indices — a slow path on modern hardware).
+* [`PrimitiveWriter`](src/main/java/io/github/dualuse/glow/data/PrimitiveWriter.java) — the
+  fixed-function vocabulary (`vertex3f`, `color3f`, `texCoord2f`, `normal3f`) on top of
+  `VertexWriter`: pure sugar delegating through classic-role attribute mappings. The GL-side
+  begin/end machinery that uses it is [`GLPrimitives`](src/main/java/io/github/dualuse/glow/GLPrimitives.java)
+  (see the GPU-side section below).
 
 Both recorders are *sources* ([`VertexSource`](src/main/java/io/github/dualuse/glow/data/VertexSource.java),
 [`ElementSource`](src/main/java/io/github/dualuse/glow/data/ElementSource.java)) mirroring the
@@ -90,13 +96,30 @@ buffer objects.
   [`FlowControl`](src/main/java/io/github/dualuse/glow/data/FlowControl.java) for the budget
   strategies (`Limit`, `Gate`, `Bandwidth`).
 * [`GLBuffer`](src/main/java/io/github/dualuse/glow/GLBuffer.java) — VBO/EBO with deferred
-  `bufferData`/`bufferSubData` from raw `ByteBuffer`s or from the recorders (snapshotted at flush
-  time — keep the source unchanged until the bind that applies it).
-* [`GLVertexArray`](src/main/java/io/github/dualuse/glow/GLVertexArray.java) — a true VAO.
-  `vertexAttribPointers(vbo, layout)` captures a whole recorded layout in one call;
-  `elementArrayBuffer(ebo, indices)` captures the index binding plus count/type for the
-  `drawElements(mode)` convenience. **Ordering rule (same as raw GL):** attribute locations must
-  be resolved — use the program once — before the VAO's first bind captures pointers.
+  `bufferData`/`bufferSubData`. A recorder overload is a **handoff**: bytes, layout, and counts
+  are copied into the buffer's pre-allocated staging space at the call, so the recorder can be
+  reset and refilled immediately (steady-state handoffs allocate nothing). Raw `ByteBuffer`s are
+  instead kept as references, read at flush time.
+* [`GLVertexAttribPointers`](src/main/java/io/github/dualuse/glow/GLVertexAttribPointers.java) —
+  the GL 2.x / ES 2.0 drawing model, and **the home of all vertex-drawing GL**: pointers
+  **re-applied at every draw**, composing plain `VertexSource`s — `GLBuffer` (which *implements*
+  `VertexSource` via its retained handoff; pointers as offsets) and `VertexData` (pointers into
+  live client memory), freely mixed. The drawable count is the live minimum over the sources —
+  respecify a client source per frame and the composition just draws it. Client-memory indices
+  draw via `drawElements(mode, ElementSource)`. No GL object behind it; nothing to bind or
+  delete.
+* [`GLPrimitives`](src/main/java/io/github/dualuse/glow/GLPrimitives.java) — glBegin/glEnd
+  rebuilt as a single-source subclass of the above: `begin(mode)` resets the explicit backing
+  store and hands out the one pre-allocated `PrimitivePainter` (classic vocabulary + generic
+  `attrib*`); its `end()` validates the painting and **draws on the spot**. Unmapped classic
+  roles and scope misuse throw loudly.
+* [`GLVertexArray`](src/main/java/io/github/dualuse/glow/GLVertexArray.java) — its subclass: a
+  true VAO. The constructor accepts **only `GLBuffer`s** (constructing it is the commitment to
+  VBOs); the first bind captures every buffer's retained layout plus the `elementArrayBuffer`
+  binding, once — later draws just bind. Which class is legal on which context (core needs the
+  VAO way) is your contract with GL, not enforced by Glow. **Ordering rule (same as raw GL):**
+  attribute locations must be resolved — use the program once — before the VAO's first bind
+  captures pointers.
 * [`GLFramebuffer`](src/main/java/io/github/dualuse/glow/GLFramebuffer.java) /
   [`GLRenderbuffer`](src/main/java/io/github/dualuse/glow/GLRenderbuffer.java) — deferred
   attachments and storage, `assertComplete()`/`requireComplete()` checks. Attaching a texture or
@@ -113,19 +136,56 @@ into raw GL calls without friction.
 [`ValueLiterals`](src/main/java/io/github/dualuse/glow/model/ValueLiterals.java) reverse-maps
 tokens to their `GL_*` names for readable error messages (debug path only).
 
+## Lifecycle & deletion
+
+Every wrapper dies the same way: **`delete()`** — on textures, buffers, framebuffers,
+renderbuffers, vertex arrays, and programs alike. The contract, stated once:
+
+* **`delete()` releases the GL name only if Glow generated it**, discards all pending updates,
+  and forgets the bind target. The wrapper is blank afterwards: binding it again lazily creates
+  a fresh, *unconfigured* GL object — recorded configuration does not survive deletion.
+* **Adopted names are never deleted.** A wrapper built around an external name — like
+  `GLTexture.DEFAULT`, which wraps texture 0 — does not own it; `delete()` only clears the
+  wrapper's pending queue.
+* **Copies are aliases.** A copy-constructed wrapper shares the underlying GL name: lazy
+  generation and deletion are mutually visible between aliases. Pending updates stay
+  per-wrapper.
+* **`GLProgram.delete()` + next use = full re-link**, and every registered `GLUniform`/`GLAttrib`
+  handle re-resolves against the new program — retained handles never go stale. (They keep the
+  old locations only until that next `useProgram()`.)
+* **Deliberately not `AutoCloseable`.** Deletion must happen on the GL thread, and
+  try-with-resources implies scope-bound lifetimes — the wrong model for GPU-resident objects.
+  Deleting is an explicit act, like everything else in Glow.
+
+## Diagnostics — who is answering my GL calls?
+
+Because every glam artifact ships the same `GLMethods` class, the JVM resolves GL calls against
+the first one on the classpath. [`Glam`](src/main/java/io/github/dualuse/glow/Glam.java) makes
+that visible: `Glam.active()` names the winning class and its code-source location (or tells you
+no provider is present at all), and `Glam.installed()` lists every candidate in resolution order.
+`GLObject` logs `Glam.active()` once at JUL `CONFIG` level when Glow objects first load — silent
+unless logging is configured. Nothing here touches any render path. The failure modes and their
+messages are tabled in the [root README's troubleshooting section](../README.md#if-the-wiring-goes-wrong).
+
 ## Threading
 
-The contract is raw OpenGL's, stated once:
+The contract is raw OpenGL's, stated once: **single-threaded by design.** OpenGL contexts are
+thread-confined, and so are Glow objects — no call is synchronized, deliberately (locks on every
+`enqueue` would be hidden cost on a hot path, against the library's grain).
 
-* **Construction and configuration are thread-free.** No GL context is touched, so any thread may
-  build and configure objects — including background loaders calling `texImage2D(...)` on a
-  texture that the render thread binds later (that is the streaming pattern).
+* **Construction and configuration touch no GL**, so a background thread may build and configure
+  objects — a loader thread describing a texture the render thread binds later is the intended
+  pattern. But the hand-off needs the usual happens-before: post the object to the render thread,
+  publish it through a synchronized queue, or finish configuring before the render loop starts.
+* **Never mutate an object while another thread binds/flushes it.** A racing `enqueue` against a
+  running `flush` can silently lose the update — the same rule as sharing any non-thread-safe
+  Java object.
 * **Bind/use/draw happen on the context thread.** Whatever thread owns the current GL context
   runs the flushes — same rule as every `gl*` call.
 
 ## Testing — the philosophy as a suite
 
-The tests run against `glam-dummy`, where **every GL entry point throws**. That turns the runtime
+The tests run against `glam-api`, where **every GL entry point throws**. That turns the runtime
 into a tripwire: [`DeferralContractTest`](src/test/java/io/github/dualuse/glow/DeferralContractTest.java)
 proves that constructing and configuring every object type touches no GL, and that the explicit
 bind/use/draw moments do. The rest of the suite covers the context-free logic: layout inference
@@ -141,7 +201,7 @@ budget strategies, pixel addressing, token lookup.
 
 1. Every new method is thin sugar or an explicit, named behaviour; hidden `glGet*`s, recompiles,
    or save/restores must say so in name and Javadoc.
-2. New GL calls go into the `glam-dummy` contract **and every provider in the same change** —
+2. New GL calls go into the `glam-api` contract **and every provider in the same change** —
    `./gradlew checkGlamParity` enforces it.
 3. Bind means bind. Sources are snapshotted at flush. Locations resolve like raw GL.
 4. When in doubt, leave it out — raw GL interop is the escape hatch, not a new wrapper.

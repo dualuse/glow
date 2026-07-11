@@ -39,17 +39,19 @@ public class StreamingGradient implements Scene {
     final GLAttrib position = program.getAttrib("position");
     final GLAttrib texcoord = program.getAttrib("texcoord");
 
-    final VertexData quad = new VertexData(GL_TRIANGLE_STRIP)
+    final VertexData quad = new VertexData()
             .attrib2f(position, -1, -1).attrib2f(texcoord, 0, 0)
             .attrib2f(position,  1, -1).attrib2f(texcoord, 1, 0)
             .attrib2f(position, -1,  1).attrib2f(texcoord, 0, 1)
             .attrib2f(position,  1,  1).attrib2f(texcoord, 1, 1);
 
+    final GLVertexAttribPointers mesh = new GLVertexAttribPointers(quad); // the drawer — VertexData holds no GL
+
     final GLTexture gradient = new GLTexture()
             .texParameter(GL_TEXTURE_MIN_FILTER, GL_LINEAR)
             .texParameter(GL_TEXTURE_MAG_FILTER, GL_LINEAR)
             .setFlow(new FlowControl.Bandwidth(2 * 1024 * 1024))   // meter uploads to 2 MB/s
-            .texImage2D(0, StorageType.RGBA8, gradient(2048));
+            .texImage2D(0, StorageType.RGBA, gradient(2048));      // unsized RGBA — the ES2-legal internalformat
 
     /** 16 MB of gradient pixels — far more than a 2 MB/s budget can move in one frame. */
     static TextureDataRGBA gradient(int size) {
@@ -70,6 +72,6 @@ public class StreamingGradient implements Scene {
         gradient.bindTexture(GLTexture.Target.TEXTURE_2D); // uploads this frame's slice, reschedules the rest
         program.useProgram();
         sampler.uniform1i(0);
-        quad.drawArrays();                                 // renders immediately, every frame
+        mesh.drawArrays(GL_TRIANGLE_STRIP);                                 // renders immediately, every frame
     }
 }

@@ -5,7 +5,7 @@ import java.nio.Buffer;
 /**
  * Android OpenGL ES provider of the GLAM contract.
  * <p>
- * Signatures mirror {@code glam-dummy} exactly; since the contract follows Android's own
+ * Signatures mirror {@code glam-api} exactly; since the contract follows Android's own
  * {@code (int n, int[] names, int offset)} conventions, almost every method delegates 1:1 to
  * {@link android.opengl.GLES20}. ES3-level entry points ({@code glGenVertexArrays} /
  * {@code glBindVertexArray} / {@code glDeleteVertexArrays}, {@code glTexStorage2D},
@@ -39,8 +39,12 @@ public final class GLMethods implements GLConstants, GLErrors {
     public static void glDepthRangef(float n, float f) { android.opengl.GLES20.glDepthRangef(n, f); }
     public static void glColorMask(boolean red, boolean green, boolean blue, boolean alpha) { android.opengl.GLES20.glColorMask(red, green, blue, alpha); }
     public static void glStencilFunc(int func, int ref, int mask) { android.opengl.GLES20.glStencilFunc(func, ref, mask); }
+    public static void glStencilFuncSeparate(int face, int func, int ref, int mask) { android.opengl.GLES20.glStencilFuncSeparate(face, func, ref, mask); }
     public static void glStencilOp(int fail, int zfail, int zpass) { android.opengl.GLES20.glStencilOp(fail, zfail, zpass); }
+    public static void glStencilOpSeparate(int face, int sfail, int dpfail, int dppass) { android.opengl.GLES20.glStencilOpSeparate(face, sfail, dpfail, dppass); }
     public static void glStencilMask(int mask) { android.opengl.GLES20.glStencilMask(mask); }
+    public static void glStencilMaskSeparate(int face, int mask) { android.opengl.GLES20.glStencilMaskSeparate(face, mask); }
+    public static void glSampleCoverage(float value, boolean invert) { android.opengl.GLES20.glSampleCoverage(value, invert); }
     public static void glCullFace(int mode) { android.opengl.GLES20.glCullFace(mode); }
     public static void glFrontFace(int mode) { android.opengl.GLES20.glFrontFace(mode); }
     public static void glLineWidth(float width) { android.opengl.GLES20.glLineWidth(width); }
@@ -49,6 +53,10 @@ public final class GLMethods implements GLConstants, GLErrors {
     // Vertex specification & drawing
     public static void glEnableVertexAttribArray(int index) { android.opengl.GLES20.glEnableVertexAttribArray(index); }
     public static void glDisableVertexAttribArray(int index) { android.opengl.GLES20.glDisableVertexAttribArray(index); }
+    public static void glVertexAttrib1f(int index, float x) { android.opengl.GLES20.glVertexAttrib1f(index, x); }
+    public static void glVertexAttrib2f(int index, float x, float y) { android.opengl.GLES20.glVertexAttrib2f(index, x, y); }
+    public static void glVertexAttrib3f(int index, float x, float y, float z) { android.opengl.GLES20.glVertexAttrib3f(index, x, y, z); }
+    public static void glVertexAttrib4f(int index, float x, float y, float z, float w) { android.opengl.GLES20.glVertexAttrib4f(index, x, y, z, w); }
     public static void glVertexAttribPointer(int index, int size, int type, boolean normalized, int stride, Buffer pointer) {
         android.opengl.GLES20.glVertexAttribPointer(index, size, type, normalized, stride, pointer);
     }
@@ -69,6 +77,7 @@ public final class GLMethods implements GLConstants, GLErrors {
     public static void glBindBuffer(int target, int buffer) { android.opengl.GLES20.glBindBuffer(target, buffer); }
     public static void glBufferData(int target, int size, Buffer data, int usage) { android.opengl.GLES20.glBufferData(target, size, data, usage); }
     public static void glBufferSubData(int target, int offset, int size, Buffer data) { android.opengl.GLES20.glBufferSubData(target, offset, size, data); }
+    public static void glGetBufferParameteriv(int target, int pname, int[] params, int offset) { android.opengl.GLES20.glGetBufferParameteriv(target, pname, params, offset); }
 
     // Vertex array objects (ES 3.0)
     public static void glGenVertexArrays(int n, int[] arrays, int offset) { android.opengl.GLES30.glGenVertexArrays(n, arrays, offset); }
@@ -113,11 +122,14 @@ public final class GLMethods implements GLConstants, GLErrors {
     public static void glAttachShader(int program, int shader) { android.opengl.GLES20.glAttachShader(program, shader); }
     public static void glDetachShader(int program, int shader) { android.opengl.GLES20.glDetachShader(program, shader); }
     public static void glLinkProgram(int program) { android.opengl.GLES20.glLinkProgram(program); }
+    public static void glValidateProgram(int program) { android.opengl.GLES20.glValidateProgram(program); }
     public static void glUseProgram(int program) { android.opengl.GLES20.glUseProgram(program); }
     public static void glBindAttribLocation(int program, int index, String name) { android.opengl.GLES20.glBindAttribLocation(program, index, name); }
     public static int glGetAttribLocation(int program, String name) { return android.opengl.GLES20.glGetAttribLocation(program, name); }
     public static int glGetUniformLocation(int program, String name) { return android.opengl.GLES20.glGetUniformLocation(program, name); }
     public static void glGetProgramiv(int program, int pname, int[] params, int offset) { android.opengl.GLES20.glGetProgramiv(program, pname, params, offset); }
+    public static String glGetActiveUniform(int program, int index, int[] size, int sizeOffset, int[] type, int typeOffset) { return android.opengl.GLES20.glGetActiveUniform(program, index, size, sizeOffset, type, typeOffset); }
+    public static String glGetActiveAttrib(int program, int index, int[] size, int sizeOffset, int[] type, int typeOffset) { return android.opengl.GLES20.glGetActiveAttrib(program, index, size, sizeOffset, type, typeOffset); }
     public static String glGetProgramInfoLog(int program) { return android.opengl.GLES20.glGetProgramInfoLog(program); }
     public static void glGetShaderiv(int shader, int pname, int[] params, int offset) { android.opengl.GLES20.glGetShaderiv(shader, pname, params, offset); }
     public static String glGetShaderInfoLog(int shader) { return android.opengl.GLES20.glGetShaderInfoLog(shader); }
@@ -125,6 +137,9 @@ public final class GLMethods implements GLConstants, GLErrors {
     // Uniforms
     public static void glUniform1i(int location, int x) { android.opengl.GLES20.glUniform1i(location, x); }
     public static void glUniform1iv(int location, int count, int[] v, int offset) { android.opengl.GLES20.glUniform1iv(location, count, v, offset); }
+    public static void glUniform2iv(int location, int count, int[] v, int offset) { android.opengl.GLES20.glUniform2iv(location, count, v, offset); }
+    public static void glUniform3iv(int location, int count, int[] v, int offset) { android.opengl.GLES20.glUniform3iv(location, count, v, offset); }
+    public static void glUniform4iv(int location, int count, int[] v, int offset) { android.opengl.GLES20.glUniform4iv(location, count, v, offset); }
     public static void glUniform1f(int location, float x) { android.opengl.GLES20.glUniform1f(location, x); }
     public static void glUniform2f(int location, float x, float y) { android.opengl.GLES20.glUniform2f(location, x, y); }
     public static void glUniform3f(int location, float x, float y, float z) { android.opengl.GLES20.glUniform3f(location, x, y, z); }
@@ -173,6 +188,7 @@ public final class GLMethods implements GLConstants, GLErrors {
     public static int glGetError() { return android.opengl.GLES20.glGetError(); }
     public static void glGetIntegerv(int pname, int[] params, int offset) { android.opengl.GLES20.glGetIntegerv(pname, params, offset); }
     public static void glGetFloatv(int pname, float[] params, int offset) { android.opengl.GLES20.glGetFloatv(pname, params, offset); }
+    public static void glGetBooleanv(int pname, boolean[] params, int offset) { android.opengl.GLES20.glGetBooleanv(pname, params, offset); }
     public static int glGetInteger(int pname) {
         int[] v = new int[1];
         android.opengl.GLES20.glGetIntegerv(pname, v, 0);

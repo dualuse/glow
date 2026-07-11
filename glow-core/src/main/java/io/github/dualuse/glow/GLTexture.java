@@ -27,7 +27,8 @@ import static java.nio.ByteBuffer.allocateDirect;
  * stalls the render loop. With the default (unlimited) {@link FlowControl} this path is a plain,
  * single-shot {@code glTexImage2D}.
  * <p>
- * {@link #DEFAULT} wraps texture name {@code 0} (the unbound/default texture).
+ * {@link #DEFAULT} wraps texture name {@code 0} (the unbound/default texture) — an
+ * <em>adopted</em> name, which {@link #delete()} never releases.
  */
 public class GLTexture extends GLObject {
     private static final Object LOCK = new Object();
@@ -41,7 +42,7 @@ public class GLTexture extends GLObject {
     private GLTexture(int name) { super(name); }
 
     /// Object's abstract overloads
-    @Override protected void bind(int target, int name) { glBindTexture(target,name); checkError(); }
+    @Override protected void bind(int target, int name) { glBindTexture(target,name); }
     @Override protected void generate(int[] names) { glGenTextures(names.length,names,0); }
     @Override protected void delete(int[] names) { glDeleteTextures(names.length,names,0); }
     @Override protected int binding(int target) { return glGetInteger(bindingParameterNameForTarget(target)); }
@@ -154,8 +155,8 @@ public class GLTexture extends GLObject {
             grabbed.flip();
 
             //if the uploaded texture image is smaller than the requested texture size
-            if (uploadWidth<width || uploadHeight<height) { //initialize the texture in memory, then upload a subimage
-                glTexImage2D(target, level, internalFormat, uploadWidth, uploadHeight, 0, format, type, null);
+            if (uploadWidth<width || uploadHeight<height) { //initialize the texture at the requested size, then upload a subimage
+                glTexImage2D(target, level, internalFormat, width, height, 0, format, type, null);
                 glTexSubImage2D(target, level, 0, 0, uploadWidth, uploadHeight, format, type, grabbed );
             } else //initialize and upload the texture in one blow
                 glTexImage2D(target, level, internalFormat, uploadWidth, uploadHeight, 0, format, type, grabbed );
@@ -171,17 +172,18 @@ public class GLTexture extends GLObject {
             ByteBuffer grabbedBuffer = src.grab(0, 0, uploadWidth, linesToUpload, transferBuffer, paddedBytesPerLine);
             grabbedBuffer.flip();
 
-            //initialize the texture, then upload the section that flow control allows to be uploaded
-            glTexImage2D(target, level, internalFormat, uploadWidth, uploadHeight, 0, format, type, null);
+            //initialize the texture at the requested size, then upload the section that flow control allows to be uploaded
+            glTexImage2D(target, level, internalFormat, width, height, 0, format, type, null);
             glTexSubImage2D(target, level, 0, 0, uploadWidth, linesToUpload, format, type, grabbedBuffer);
 
             //issue a new texture update to upload the rest if possible
+            //(resume against the captured image target — a cube face differs from the next flush's bind target)
             TextureSource cropped = src.crop(0, linesToUpload, src.getTextureWidth(),src.getTextureHeight()-linesToUpload);
-            enqueue(trgt -> texSubImage2D(trgt, level, 0, linesToUpload, uploadWidth, uploadHeight-linesToUpload, cropped) );
+            enqueue(bound -> texSubImage2D(target, level, 0, linesToUpload, uploadWidth, uploadHeight-linesToUpload, cropped) );
         } else {
-            //no permits at all? then initialize texture at least and schedule a texSubImage upload for next frame
-            glTexImage2D(target, level, internalFormat, uploadWidth, uploadHeight, 0, format, type, null);
-            enqueue(trgt -> texSubImage2D(trgt, level, 0, 0, uploadWidth, uploadHeight, src) );
+            //no permits at all? then initialize texture at the requested size at least and schedule a texSubImage upload for next frame
+            glTexImage2D(target, level, internalFormat, width, height, 0, format, type, null);
+            enqueue(bound -> texSubImage2D(target, level, 0, 0, uploadWidth, uploadHeight, src) );
         }
     }
 
@@ -216,10 +218,11 @@ public class GLTexture extends GLObject {
             grabbed.flip();
             glTexSubImage2D(target, level, xOffset, yOffset, uploadWidth, linesToUpload, format, type, grabbed);
 
+            //(resume against the captured image target — a cube face differs from the next flush's bind target)
             TextureSource cropped = src.crop(0, linesToUpload, src.getTextureWidth(),src.getTextureHeight()-linesToUpload);
-            enqueue(trgt -> texSubImage2D(trgt, level, xOffset, yOffset+linesToUpload, uploadWidth, uploadHeight-linesToUpload, cropped) );
+            enqueue(bound -> texSubImage2D(target, level, xOffset, yOffset+linesToUpload, uploadWidth, uploadHeight-linesToUpload, cropped) );
         } else
-            enqueue(trgt -> texSubImage2D(trgt, level, xOffset, yOffset, uploadWidth, uploadHeight, src) );
+            enqueue(bound -> texSubImage2D(target, level, xOffset, yOffset, uploadWidth, uploadHeight, src) );
     }
 
 

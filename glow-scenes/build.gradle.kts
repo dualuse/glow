@@ -9,8 +9,9 @@ java {
 
 dependencies {
     // All scenes are backend-agnostic on purpose: compiled against the glam contract only.
-    // The consuming shell (glow-demo on desktop, glow-app on Android) supplies the real
-    // glam-* provider at runtime — the same scene classes draw everywhere.
-    compileOnly(project(":glam-dummy"))
+    // The contract (glam-api) rides along on the compile classpath via glow-core's
+    // compileOnlyApi — no explicit dependency needed here. The consuming shell (glow-demo on
+    // desktop, glow-app on Android) supplies the real glam-* provider at runtime — the same
+    // scene classes draw everywhere.
     api(project(":glow-core"))
 }

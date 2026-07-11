@@ -4,17 +4,50 @@ plugins {
     alias(libs.plugins.android.library) apply false
 }
 
-// Published coordinates: io.github.dualuse:<module>. Also what a Gradle included build
-// substitutes, so consumers can depend on "io.github.dualuse:glow-core" before any release.
+/**
+ * Version from git history: tags name releases, everything else derives from them.
+ *
+ * A `v0.1.0` tag builds `0.1.0`; three commits later builds `0.1.0-3-g<sha>`; an uncommitted
+ * working tree appends `-dirty`; before the first version tag builds `0.0.0-g<sha>`. Requires
+ * the full history (non-shallow clone) once tags exist — CI checks out with `fetch-depth: 0`.
+ * `./gradlew printVersion` shows the result.
+ */
+val gitVersion = runCatching {
+    val described = providers.exec {
+        commandLine("git", "describe", "--tags", "--match", "v*", "--always", "--dirty", "--first-parent")
+        isIgnoreExitValue = true
+    }.standardOutput.asText.get().trim()
+
+    when {
+        described.isEmpty() -> "0.0.0-nogit"                     // git present but not a repo
+        described.startsWith("v") -> described.removePrefix("v") // v0.1.0[-3-g<sha>][-dirty]
+        else -> "0.0.0-g$described"                              // no version tag yet: <sha>[-dirty]
+    }
+}.getOrDefault("0.0.0-nogit")                                    // no git at all (e.g. source zip)
+
+// Published coordinates: io.github.dualuse.glow:<module>@<gitVersion> — the group carries the
+// project (AndroidX-style), the artifact names the module; glam-* artifacts are the deliberately
+// separable backend layer. Also what a Gradle included build substitutes, so consumers can depend
+// on "io.github.dualuse.glow:glow-core" before any release.
+allprojects {
+    version = gitVersion
+}
 subprojects {
-    group = "io.github.dualuse"
+    group = "io.github.dualuse.glow"
+}
+
+tasks.register("printVersion") {
+    group = "help"
+    description = "Prints the git-derived project version."
+    val current = gitVersion
+    doLast { println(current) }
 }
 
 /**
  * GLAM parity check.
  *
  * Every glam-* provider must expose exactly the same `public static` method signatures as the
- * glam-dummy contract (identical FQCN, swapped on the classpath at runtime). A missing or diverging
+ * glam-api contract (identical FQCN, swapped on the classpath at runtime). A missing or diverging
  * method would surface only as a NoSuchMethodError at runtime — this task turns it into a build
  * failure instead. GLConstants/GLErrors need no check: they exist only once, in the glam-constants
  * base project every provider depends on.
@@ -34,17 +67,17 @@ fun extractSignatures(file: File): Set<String> {
 
 tasks.register("checkGlamParity") {
     group = "verification"
-    description = "Verifies every glam-* provider implements the exact glam-dummy GLMethods contract."
+    description = "Verifies every glam-* provider implements the exact glam-api GLMethods contract."
 
-    val dummy = file("glam-dummy/src/main/java/io/github/dualuse/glow/GLMethods.java")
+    val contractSource = file("glam-api/src/main/java/io/github/dualuse/glow/GLMethods.java")
     val providers = glamProviders.associateWith { file("$it/src/main/java/io/github/dualuse/glow/GLMethods.java") }
 
-    inputs.file(dummy)
+    inputs.file(contractSource)
     providers.values.forEach { inputs.file(it) }
 
     doLast {
-        val contract = extractSignatures(dummy)
-        require(contract.isNotEmpty()) { "no signatures found in glam-dummy contract — extraction broken?" }
+        val contract = extractSignatures(contractSource)
+        require(contract.isNotEmpty()) { "no signatures found in glam-api contract — extraction broken?" }
 
         val problems = StringBuilder()
         for ((module, source) in providers) {

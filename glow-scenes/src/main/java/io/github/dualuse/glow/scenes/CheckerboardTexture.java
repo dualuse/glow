@@ -37,16 +37,18 @@ public class CheckerboardTexture implements Scene {
     final GLAttrib position = program.getAttrib("position");
     final GLAttrib texcoord = program.getAttrib("texcoord");
 
-    final VertexData quad = new VertexData(GL_TRIANGLE_STRIP)
+    final VertexData quad = new VertexData()
             .attrib2f(position, -1, -1).attrib2f(texcoord, 0, 0)
             .attrib2f(position,  1, -1).attrib2f(texcoord, 1, 0)
             .attrib2f(position, -1,  1).attrib2f(texcoord, 0, 1)
             .attrib2f(position,  1,  1).attrib2f(texcoord, 1, 1);
 
+    final GLVertexAttribPointers mesh = new GLVertexAttribPointers(quad); // the drawer — VertexData holds no GL
+
     final GLTexture checkerboard = new GLTexture()
             .texParameter(GL_TEXTURE_MIN_FILTER, GL_LINEAR)  // recorded, not executed
             .texParameter(GL_TEXTURE_MAG_FILTER, GL_LINEAR)
-            .texImage2D(0, StorageType.RGBA8, checkerboard(256, 32));
+            .texImage2D(0, StorageType.RGBA, checkerboard(256, 32)); // unsized RGBA — the ES2-legal internalformat
 
     /** A procedural checkerboard: one int per pixel, 0xAABBGGRR on little-endian (R in the low byte). */
     static TextureDataRGBA checkerboard(int size, int tile) {
@@ -65,6 +67,6 @@ public class CheckerboardTexture implements Scene {
         checkerboard.bindTexture(GLTexture.Target.TEXTURE_2D); // binds, then flushes pending work
         program.useProgram();
         sampler.uniform1i(0);                                  // texture unit 0
-        quad.drawArrays();
+        mesh.drawArrays(GL_TRIANGLE_STRIP);
     }
 }

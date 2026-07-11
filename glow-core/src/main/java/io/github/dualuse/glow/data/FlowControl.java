@@ -71,10 +71,18 @@ public interface FlowControl {
 		public int bandwidth, min, max;
 		private double timestamp = 0;
 
+		/**
+		 * @param bytesPerSecond the sustained upload budget
+		 * @param minBlockSize hold allocations back until this many bytes can go in one block —
+		 *                     or the whole remaining request, if that is smaller — so slices never
+		 *                     dribble and small requests cannot starve
+		 * @param maxBlockSize never grant more than this in a single allocation
+		 */
 		public Bandwidth(int bytesPerSecond, int minBlockSize, int maxBlockSize) {
 			this.bandwidth = bytesPerSecond;
 			this.min = minBlockSize;
 			this.max = maxBlockSize;
+			this.timestamp = Double.POSITIVE_INFINITY; // starts empty, exactly like the 1-arg constructor
 		}
 
 		/** Starts empty (first allocation returns 0) and accrues permits from then on. */
@@ -89,21 +97,25 @@ public interface FlowControl {
 		public double allocate(double howmuch) {
 			double now = System.nanoTime()/1e9;
 			double permits = max( (now-timestamp)*bandwidth, 0);
-			double toBeSpent = min( permits, howmuch );
+			double affordable = min( permits, howmuch );
 
-			if (toBeSpent <= min) {
+			// hold back until a worthwhile block can go at once: minBlockSize, or the whole
+			// (smaller) request — comparing against the request keeps sub-min-block uploads
+			// from waiting on permits they can never spend
+			if (affordable <= 0 || affordable < min(this.min, howmuch)) {
 				if (timestamp > now)
 					timestamp = now;
 
 				return 0;
-			} else {
-				double remaining = permits-toBeSpent; //toBeSpent can't be larger than permits, so its >= 0
-
-				//set timestamp, such that another call to allocate would yield the remaining permits
-				timestamp = now - remaining/bandwidth;
-
-				return min(toBeSpent,max);
 			}
+
+			double toBeSpent = min(affordable, this.max); //cap the block before charging, so clamped permits aren't lost
+			double remaining = permits-toBeSpent; //toBeSpent can't be larger than permits, so its >= 0
+
+			//set timestamp, such that another call to allocate would yield the remaining permits
+			timestamp = now - remaining/bandwidth;
+
+			return toBeSpent;
 		}
 	}
 }

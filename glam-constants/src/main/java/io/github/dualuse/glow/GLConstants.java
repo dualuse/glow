@@ -27,13 +27,14 @@ public interface GLConstants {
         GL_INT = 0x1404,
         GL_UNSIGNED_INT = 0x1405,
         GL_FLOAT = 0x1406,
-        GL_HALF_FLOAT = 0x140B,
+        GL_HALF_FLOAT = 0x140B,          // ES 3.0+ / desktop (ES 2.0 uses GL_HALF_FLOAT_OES)
+        GL_HALF_FLOAT_OES = 0x8D61,      // the ES 2.0 half-float token (OES_texture_half_float)
         GL_FIXED = 0x140C;
 
     int GL_UNSIGNED_SHORT_4_4_4_4 = 0x8033,
         GL_UNSIGNED_SHORT_5_5_5_1 = 0x8034,
         GL_UNSIGNED_SHORT_5_6_5 = 0x8363,
-        GL_UNSIGNED_INT_24_8 = 0x84FA;
+        GL_UNSIGNED_INT_24_8 = 0x84FA;   // ES 3.0+ (ES 2.0: OES_packed_depth_stencil)
 
     ///////////////////////////////////////////////////////////////////////// primitives
 
@@ -84,8 +85,8 @@ public interface GLConstants {
     int GL_FUNC_ADD = 0x8006,
         GL_FUNC_SUBTRACT = 0x800A,
         GL_FUNC_REVERSE_SUBTRACT = 0x800B,
-        GL_MIN = 0x8007,
-        GL_MAX = 0x8008;
+        GL_MIN = 0x8007,                 // ES 3.0+ (ES 2.0: EXT_blend_minmax)
+        GL_MAX = 0x8008;                 // ES 3.0+ (ES 2.0: EXT_blend_minmax)
 
     ///////////////////////////////////////////////////////////////////////// depth & stencil
 
@@ -121,8 +122,8 @@ public interface GLConstants {
     ///////////////////////////////////////////////////////////////////////// texture targets & bindings
 
     int GL_TEXTURE_2D = 0x0DE1,
-        GL_TEXTURE_3D = 0x806F,
-        GL_TEXTURE_2D_ARRAY = 0x8C1A,
+        GL_TEXTURE_3D = 0x806F,          // ES 3.0+ (image upload via the platform binding — see glam-api's scope notes)
+        GL_TEXTURE_2D_ARRAY = 0x8C1A,    // ES 3.0+ (image upload via the platform binding — see glam-api's scope notes)
         GL_TEXTURE_CUBE_MAP = 0x8513;
 
     int GL_TEXTURE_CUBE_MAP_POSITIVE_X = 0x8515,
@@ -133,8 +134,8 @@ public interface GLConstants {
         GL_TEXTURE_CUBE_MAP_NEGATIVE_Z = 0x851A;
 
     int GL_TEXTURE_BINDING_2D = 0x8069,
-        GL_TEXTURE_BINDING_3D = 0x806A,
-        GL_TEXTURE_BINDING_2D_ARRAY = 0x8C1D,
+        GL_TEXTURE_BINDING_3D = 0x806A,        // ES 3.0+
+        GL_TEXTURE_BINDING_2D_ARRAY = 0x8C1D,  // ES 3.0+
         GL_TEXTURE_BINDING_CUBE_MAP = 0x8514;
 
     int GL_TEXTURE0 = 0x84C0,
@@ -152,14 +153,14 @@ public interface GLConstants {
         GL_TEXTURE_MIN_FILTER = 0x2801,
         GL_TEXTURE_WRAP_S = 0x2802,
         GL_TEXTURE_WRAP_T = 0x2803,
-        GL_TEXTURE_WRAP_R = 0x8072,
-        GL_TEXTURE_BASE_LEVEL = 0x813C,
-        GL_TEXTURE_MAX_LEVEL = 0x813D,
-        GL_TEXTURE_MIN_LOD = 0x813A,
-        GL_TEXTURE_MAX_LOD = 0x813B,
-        GL_TEXTURE_COMPARE_MODE = 0x884C,
-        GL_TEXTURE_COMPARE_FUNC = 0x884D,
-        GL_COMPARE_REF_TO_TEXTURE = 0x884E;
+        GL_TEXTURE_WRAP_R = 0x8072,        // ES 3.0+
+        GL_TEXTURE_BASE_LEVEL = 0x813C,    // ES 3.0+
+        GL_TEXTURE_MAX_LEVEL = 0x813D,     // ES 3.0+
+        GL_TEXTURE_MIN_LOD = 0x813A,       // ES 3.0+
+        GL_TEXTURE_MAX_LOD = 0x813B,       // ES 3.0+
+        GL_TEXTURE_COMPARE_MODE = 0x884C,  // ES 3.0+
+        GL_TEXTURE_COMPARE_FUNC = 0x884D,  // ES 3.0+
+        GL_COMPARE_REF_TO_TEXTURE = 0x884E; // ES 3.0+
 
     int GL_NEAREST = 0x2600,
         GL_LINEAR = 0x2601,
@@ -181,22 +182,25 @@ public interface GLConstants {
 
     ///////////////////////////////////////////////////////////////////////// pixel formats (client data)
 
-    int GL_STENCIL_INDEX = 0x1901,
+    int GL_STENCIL_INDEX = 0x1901,       // desktop
         GL_DEPTH_COMPONENT = 0x1902,
-        GL_RED = 0x1903,
-        GL_ALPHA = 0x1906,
+        GL_RED = 0x1903,                 // ES 3.0+ / desktop
+        GL_ALPHA = 0x1906,               // ES / desktop compatibility profile
         GL_RGB = 0x1907,
         GL_RGBA = 0x1908,
-        GL_LUMINANCE = 0x1909,
-        GL_LUMINANCE_ALPHA = 0x190A,
-        GL_RG = 0x8227,
-        GL_RED_INTEGER = 0x8D94,
-        GL_RGB_INTEGER = 0x8D98,
-        GL_RGBA_INTEGER = 0x8D99,
-        GL_DEPTH_STENCIL = 0x84F9,
+        GL_LUMINANCE = 0x1909,           // ES / desktop compatibility profile
+        GL_LUMINANCE_ALPHA = 0x190A,     // ES / desktop compatibility profile
+        GL_RG = 0x8227,                  // ES 3.0+ / desktop
+        GL_RED_INTEGER = 0x8D94,         // ES 3.0+
+        GL_RGB_INTEGER = 0x8D98,         // ES 3.0+
+        GL_RGBA_INTEGER = 0x8D99,        // ES 3.0+
+        GL_DEPTH_STENCIL = 0x84F9,       // ES 3.0+ (ES 2.0: OES_packed_depth_stencil)
         GL_BGRA = 0x80E1;                // desktop + common ES extension
 
     ///////////////////////////////////////////////////////////////////////// sized internal formats
+    // As glTexImage2D internalformats these are ES 3.0+ / desktop — ES 2.0 takes only the unsized
+    // base formats (GL_RGB, GL_RGBA, ...). On ES 2.0 renderbuffers, exactly RGBA4, RGB5_A1,
+    // RGB565, DEPTH_COMPONENT16 and STENCIL_INDEX8 are valid storage formats.
 
     int GL_R8 = 0x8229,
         GL_RG8 = 0x822B,
@@ -264,15 +268,15 @@ public interface GLConstants {
     ///////////////////////////////////////////////////////////////////////// framebuffers & renderbuffers
 
     int GL_FRAMEBUFFER = 0x8D40,
-        GL_READ_FRAMEBUFFER = 0x8CA8,
-        GL_DRAW_FRAMEBUFFER = 0x8CA9,
+        GL_READ_FRAMEBUFFER = 0x8CA8,        // ES 3.0+
+        GL_DRAW_FRAMEBUFFER = 0x8CA9,        // ES 3.0+
         GL_FRAMEBUFFER_BINDING = 0x8CA6,     // == GL_DRAW_FRAMEBUFFER_BINDING
-        GL_READ_FRAMEBUFFER_BINDING = 0x8CAA,
+        GL_READ_FRAMEBUFFER_BINDING = 0x8CAA, // ES 3.0+
         GL_RENDERBUFFER = 0x8D41,
         GL_RENDERBUFFER_BINDING = 0x8CA7;
 
     int GL_COLOR_ATTACHMENT0 = 0x8CE0,
-        GL_COLOR_ATTACHMENT1 = 0x8CE1,
+        GL_COLOR_ATTACHMENT1 = 0x8CE1,       // ATTACHMENT1..7: ES 3.0+ (multiple render targets)
         GL_COLOR_ATTACHMENT2 = 0x8CE2,
         GL_COLOR_ATTACHMENT3 = 0x8CE3,
         GL_COLOR_ATTACHMENT4 = 0x8CE4,
@@ -283,9 +287,9 @@ public interface GLConstants {
         GL_STENCIL_ATTACHMENT = 0x8D20,
         GL_DEPTH_STENCIL_ATTACHMENT = 0x821A;
 
-    int GL_MAX_COLOR_ATTACHMENTS = 0x8CDF,
+    int GL_MAX_COLOR_ATTACHMENTS = 0x8CDF,   // ES 3.0+
         GL_MAX_RENDERBUFFER_SIZE = 0x84E8,
-        GL_MAX_SAMPLES = 0x8D57;
+        GL_MAX_SAMPLES = 0x8D57;             // ES 3.0+
 
     ///////////////////////////////////////////////////////////////////////// limits & string queries
 

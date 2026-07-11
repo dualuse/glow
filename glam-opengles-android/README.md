@@ -1,7 +1,7 @@
 # glam-opengles-android — the Android provider
 
-The [GLAM contract](../glam-dummy/README.md) on Android:
-[`GLMethods`](src/main/java/io/github/dualuse/glow/GLMethods.java) mirrors the `glam-dummy`
+The [GLAM contract](../glam-api/README.md) on Android:
+[`GLMethods`](src/main/java/io/github/dualuse/glow/GLMethods.java) mirrors the `glam-api`
 signatures exactly (enforced by [`checkGlamParity`](../build.gradle.kts)) and delegates to the
 platform's own `android.opengl.GLES20`/`GLES30`. This is the provider
 [`glow-app`](../glow-app/README.md) puts on the classpath to draw the very same

@@ -9,6 +9,7 @@ import io.github.dualuse.glow.GLShader;
 import io.github.dualuse.glow.GLTexture;
 import io.github.dualuse.glow.GLUniform;
 import io.github.dualuse.glow.GLVertexArray;
+import io.github.dualuse.glow.GLVertexAttribPointers;
 import io.github.dualuse.glow.VertexData;
 import io.github.dualuse.glow.model.ComponentType;
 import io.github.dualuse.glow.model.PixelType;
@@ -104,7 +105,7 @@ public class RenderVerifier {
                         "void main() { gl_FragColor = vec4(1.0, 0.5, 0.0, 1.0); }"));
         GLAttrib position = program.getAttrib("position");
 
-        VertexData triangle = new VertexData(GL_TRIANGLES)
+        VertexData triangle = new VertexData()
                 .attrib2f(position, -0.8f, -0.8f)
                 .attrib2f(position,  0.8f, -0.8f)
                 .attrib2f(position,  0.0f,  0.8f);
@@ -112,13 +113,13 @@ public class RenderVerifier {
         glClearColor(0f, 0f, 0f, 1f);
         glClear(GL_COLOR_BUFFER_BIT);
         program.useProgram();
-        triangle.drawArrays();
+        new GLVertexAttribPointers(triangle).drawArrays(GL_TRIANGLES);
         glFinish();
 
         probe("triangle/center", W / 2, H / 2, 255, 128, 0);
         probe("triangle/outside", 4, H - 4, 0, 0, 0);
 
-        program.deleteProgram();
+        program.delete();
     }
 
     /** An indexed quad via ElementData.quad — the IndexWriter path, drawn from client memory. */
@@ -141,13 +142,13 @@ public class RenderVerifier {
         glClearColor(0f, 0f, 0f, 1f);
         glClear(GL_COLOR_BUFFER_BIT);
         program.useProgram();
-        corners.drawElements(GL_TRIANGLES, faces);
+        new GLVertexAttribPointers(corners).drawElements(GL_TRIANGLES, faces);
         glFinish();
 
         probe("indexed/center", W / 2, H / 2, 0, 255, 128);
         probe("indexed/outside", 8, 8, 0, 0, 0);
 
-        program.deleteProgram();
+        program.delete();
     }
 
     /** Render-to-texture: clear an FBO to red, then sample the texture onto a fullscreen quad. */
@@ -177,6 +178,7 @@ public class RenderVerifier {
                 .attrib2f(position, -1f, -1f).attrib2f(position, 1f, -1f)
                 .attrib2f(position, 1f, 1f).attrib2f(position, -1f, 1f);
         ElementData faces = new ElementData().quad(0, 1, 2, 3);
+        GLVertexAttribPointers mesh = new GLVertexAttribPointers(quad);
 
         // a real app's frame: FBO pass, then sample it to the screen — idempotent, presented
         // over a few frames like any live render loop
@@ -194,12 +196,12 @@ public class RenderVerifier {
             program.useProgram();
             tex.uniform1i(0);
             color.bindTexture(GLTexture.Target.TEXTURE_2D);
-            quad.drawElements(GL_TRIANGLES, faces);
+            mesh.drawElements(GL_TRIANGLES, faces);
         });
 
         probe("framebuffer/center", W / 2, H / 2, 255, 0, 0);
 
-        program.deleteProgram();
+        program.delete();
         fbo.delete();
         color.delete();
     }
@@ -235,6 +237,7 @@ public class RenderVerifier {
                 .attrib2f(position, -1f, -1f).attrib2f(position, 1f, -1f)
                 .attrib2f(position, 1f, 1f).attrib2f(position, -1f, 1f);
         ElementData faces = new ElementData().quad(0, 1, 2, 3);
+        GLVertexAttribPointers mesh = new GLVertexAttribPointers(quad);
 
         // idempotent frame, run for a few presented frames (see framebufferScene)
         renderFrames(() -> {
@@ -243,12 +246,12 @@ public class RenderVerifier {
             program.useProgram();
             tex.uniform1i(0);
             texture.bindTexture(GLTexture.Target.TEXTURE_2D);   // first frame flushes the upload
-            quad.drawElements(GL_TRIANGLES, faces);
+            mesh.drawElements(GL_TRIANGLES, faces);
         });
 
         probe("texture/center", W / 2, H / 2, 0, 255, 0);
 
-        program.deleteProgram();
+        program.delete();
         texture.delete();
     }
 
@@ -273,7 +276,7 @@ public class RenderVerifier {
         program.useProgram();                                // resolve locations BEFORE VAO capture
 
         GLBuffer vbo = new GLBuffer().bufferData(triangle, GLBuffer.Usage.STATIC_DRAW);
-        GLVertexArray vao = new GLVertexArray(vbo, triangle);
+        GLVertexArray vao = new GLVertexArray(vbo);          // layout + count retained by the vbo
 
         glClearColor(0f, 0f, 0f, 1f);
         glClear(GL_COLOR_BUFFER_BIT);
@@ -283,7 +286,7 @@ public class RenderVerifier {
         probe("vao/center", W / 2, H / 2, 0, 128, 255);
         probe("vao/outside", 4, H - 4, 0, 0, 0);
 
-        program.deleteProgram();
+        program.delete();
         vao.delete();
         vbo.delete();
     }
@@ -325,6 +328,7 @@ public class RenderVerifier {
                 .attrib2f(position, -1f, -1f).attrib2f(position, 1f, -1f)
                 .attrib2f(position, 1f, 1f).attrib2f(position, -1f, 1f);
         ElementData faces = new ElementData().quad(0, 1, 2, 3);
+        GLVertexAttribPointers mesh = new GLVertexAttribPointers(quad);
 
         int[] rgba = new int[64 * 64];
         int texel = ByteBuffer.wrap(new byte[]{ (byte) 0, (byte) 255, (byte) 0, (byte) 255 })
@@ -340,12 +344,12 @@ public class RenderVerifier {
         program.useProgram();
         if (setUniform) tex.uniform1i(0);
         if (bindTexture) texture.bindTexture(GLTexture.Target.TEXTURE_2D);
-        quad.drawElements(GL_TRIANGLES, faces);
+        mesh.drawElements(GL_TRIANGLES, faces);
         glFinish();
 
         probe("ladder/" + name, W / 2, H / 2, r, g, b);
 
-        program.deleteProgram();
+        program.delete();
         texture.delete();
     }
     // ================================================================================ plumbing

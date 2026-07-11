@@ -1,19 +1,19 @@
 package io.github.dualuse.glow;
 
 import io.github.dualuse.glow.data.ElementSource;
-import io.github.dualuse.glow.data.VertexSource;
 
 import static io.github.dualuse.glow.GLMethods.*;
 import static io.github.dualuse.glow.GLConstants.*;
 
 /**
- * A wrapped OpenGL vertex array object (VAO) — the GL&nbsp;3.x way of remembering vertex attribute
- * pointers and the element buffer binding.
+ * A wrapped OpenGL vertex array object (VAO) — the GL&nbsp;3.x / ES&nbsp;3.x way of remembering
+ * vertex attribute pointers and the element buffer binding.
  * <p>
- * Configuration is recorded on {@link GLObject}'s deferred queue and applied on the first
- * {@link #bindVertexArray()}, with the VAO bound — exactly when raw GL would capture the state.
- * The layout can be spelled out pointer by pointer ({@link #vertexAttribPointer}), or wired in one
- * call from the layout a {@link VertexData} recording inferred ({@link #vertexAttribPointers}):
+ * Constructing a {@code GLVertexArray} is the commitment to VBOs: the constructor accepts only
+ * {@link GLBuffer}s (a real VAO cannot hold client-memory pointers). The first
+ * {@link #bindVertexArray()} <b>captures once</b> — each buffer's retained handoff layout as
+ * offset pointers, plus the {@link #elementArrayBuffer element buffer} binding — exactly when raw
+ * GL would capture the state; every later bind or draw just binds the VAO:
  * <pre>
  *   VertexData triangle = new VertexData()
  *       .attrib2f(position, -0.6, -0.6).attrib3f(color, 1, 0, 0)
@@ -21,118 +21,126 @@ import static io.github.dualuse.glow.GLConstants.*;
  *       .attrib2f(position,  0.0,  0.6).attrib3f(color, 0, 0, 1);
  *
  *   GLBuffer vbo      = new GLBuffer().bufferData(triangle, GLBuffer.Usage.STATIC_DRAW);
- *   GLVertexArray vao = new GLVertexArray(vbo, triangle);
+ *   GLVertexArray vao = new GLVertexArray(vbo);   // layout + count ride along in the vbo
+ *   triangle.reset();                             // safe: the handoff copied everything
  *
  *   // per frame:
  *   program.useProgram();
  *   vao.drawArrays(GL_TRIANGLES);
  * </pre>
+ * On contexts without VAOs (GL&nbsp;2.x / ES&nbsp;2.0), use the superclass
+ * {@link GLVertexAttribPointers} — the same buffers compose either way; which one is legal on
+ * your context is your contract with GL, not enforced by Glow. Exotic layouts remain raw-GL
+ * territory: bind the VAO first, then issue plain {@code glVertexAttribPointer} calls — the bound
+ * VAO captures them naturally.
+ * <p>
  * As in raw OpenGL, attribute <em>locations</em> must be resolved before the pointers are
  * captured: use the program once ({@link GLProgram#useProgram()}) before the VAO's first bind.
  * Glow deliberately does not reorder this for you — no hidden magic, the GL rules you know apply.
  */
-public class GLVertexArray extends GLObject {
-    /** VAOs have no bind target; this placeholder feeds {@link GLObject}'s target-shaped plumbing. */
-    private static final int NO_TARGET = 0;
+public class GLVertexArray extends GLVertexAttribPointers {
+    private static final int UNINITIALIZED = -1;
 
-    // GLObject's abstract overloads (the target parameter is meaningless for VAOs and ignored)
-    @Override protected void bind(int target, int name) { glBindVertexArray(name); }
-    @Override protected void generate(int[] names) { glGenVertexArrays(names.length, names, 0); }
-    @Override protected void delete(int[] names) { glDeleteVertexArrays(names.length, names, 0); }
-    @Override protected int binding(int target) { return glGetInteger(GL_VERTEX_ARRAY_BINDING); }
+    private final int[] name = { UNINITIALIZED };
+    private boolean captured = false;
+    private int vertexCount = 0;                                   // snapshot at capture time
+    private int elementCount = 0, elementType = GL_UNSIGNED_SHORT; // snapshot at capture time
 
-    private int vertexCount = 0;             // snapshot of the configured VertexSource's count at flush time
-    private int elementCount = 0, elementType = GL_UNSIGNED_SHORT; // snapshot of the configured ElementSource
-
-    public GLVertexArray() { }
-
-    /** Creates a VAO wired to a VBO with the layout (and count) of the given vertex recording. */
-    public GLVertexArray(GLBuffer vertices, VertexSource layout) {
-        vertexAttribPointers(vertices, layout);
+    /** Creates a VAO over VBOs only — each buffer's retained handoff layout is captured at first bind. */
+    public GLVertexArray(GLBuffer... buffers) {
+        super(buffers);
     }
 
-    /** Creates a fully indexed VAO: vertex layout plus element buffer in one go. */
-    public GLVertexArray(GLBuffer vertices, VertexSource layout, GLBuffer elements, ElementSource indices) {
-        vertexAttribPointers(vertices, layout);
-        elementArrayBuffer(elements, indices);
-    }
+    /** @return this VAO's GL name, generating it lazily on first access. */
+    public int get() {
+        if (name[0] == UNINITIALIZED)
+            glGenVertexArrays(1, name, 0);
 
-    /** Binds this vertex array and applies all pending configuration (leaves it bound). */
-    public GLVertexArray bindVertexArray() { blush(NO_TARGET); return this; }
-
-    //////////////////// CONFIGURATION (deferred until bind) ///////////////////////////////////////
-
-    /**
-     * Records one attribute pointer into {@code buffer} — the plain {@code glVertexAttribPointer}
-     * shape, deferred: at flush the buffer is bound (uploading its own pending data first) and the
-     * pointer captured into this VAO.
-     */
-    public GLVertexArray vertexAttribPointer(GLAttrib attrib, int dim, int type, boolean normalized, int stride, GLBuffer buffer, long offset) {
-        return enqueue(t -> {
-            buffer.bindBuffer(GLBuffer.Target.ARRAY_BUFFER);
-            glEnableVertexAttribArray(attrib.location);
-            glVertexAttribPointer(attrib.location, dim, type, normalized, stride, offset);
-        });
+        return name[0];
     }
 
     /**
-     * Records all attribute pointers of a recorded layout into {@code vertices} — everything a
-     * {@link VertexData} inferred (types, strides, offsets) is captured into this VAO in one call.
-     * The vertex count is snapshotted at flush time for {@link #drawArrays(int)}.
+     * Binds this vertex array (generating it lazily) and, on the first bind, captures the
+     * composition: every buffer's pointers and the element buffer binding — leaves it bound.
      */
-    public GLVertexArray vertexAttribPointers(GLBuffer vertices, VertexSource layout) {
-        return enqueue(t -> {
-            vertices.bindBuffer(GLBuffer.Target.ARRAY_BUFFER);
-            layout.layout((attrib, dim, type, normalized, stride, offset) -> {
-                glEnableVertexAttribArray(attrib.location);
-                glVertexAttribPointer(attrib.location, dim, type, normalized, stride, (long) offset);
-            });
-            this.vertexCount = layout.count();
-        });
+    public GLVertexArray bindVertexArray() {
+        glBindVertexArray(get());
+
+        if (!captured) {
+            vertexCount = bindSources();  // offset pointers — captured into the bound VAO
+            if (elements != null) {
+                elements.bindBuffer(GLBuffer.Target.ELEMENT_ARRAY_BUFFER); // captured EBO binding (flushes its upload)
+                elementCount = elements.stagedElementCount();
+                elementType = elements.stagedElementType();
+            }
+            captured = true;
+        }
+        return this;
     }
 
-    /** Records the element (index) buffer binding into this VAO. */
+    @Override
     public GLVertexArray elementArrayBuffer(GLBuffer elements) {
-        return enqueue(t -> elements.bindBuffer(GLBuffer.Target.ELEMENT_ARRAY_BUFFER));
+        super.elementArrayBuffer(elements);
+        return this;
     }
 
-    /**
-     * Records the element buffer binding and snapshots the index count/type of the recording at
-     * flush time, enabling the {@link #drawElements(int)} convenience.
-     */
-    public GLVertexArray elementArrayBuffer(GLBuffer elements, ElementSource indices) {
-        return enqueue(t -> {
-            elements.bindBuffer(GLBuffer.Target.ELEMENT_ARRAY_BUFFER);
-            this.elementCount = indices.count();
-            this.elementType = indices.type();
-        });
-    }
+    //////////////////// DRAWING (the VAO remembers — no per-draw re-pointering) //////////////////
 
-    //////////////////// DRAWING ///////////////////////////////////////////////////////////////////
-
-    /** Binds (flushing pending configuration) and draws the configured vertex count. */
+    /** Binds (capturing on first use) and draws the captured vertex count. */
+    @Override
     public GLVertexArray drawArrays(int mode) {
-        blush(NO_TARGET);                        // flush first — the count snapshot is taken during flush
-        return drawArrays(mode, 0, vertexCount);
+        bindVertexArray();
+        glDrawArrays(mode, 0, vertexCount);
+        return this;
     }
 
-    /** Binds (flushing pending configuration) and invokes glDrawArrays. */
+    /** Binds (capturing on first use) and invokes glDrawArrays. */
+    @Override
     public GLVertexArray drawArrays(int mode, int first, int count) {
-        blush(NO_TARGET);
+        bindVertexArray();
         glDrawArrays(mode, first, count);
         return this;
     }
 
-    /** Binds and draws the configured element recording ({@link #elementArrayBuffer(GLBuffer, ElementSource)}). */
+    /** Binds (capturing on first use) and draws the captured element recording. */
+    @Override
     public GLVertexArray drawElements(int mode) {
-        blush(NO_TARGET);                        // flush first — the count/type snapshot is taken during flush
-        return drawElements(mode, elementCount, elementType);
+        bindVertexArray();
+        glDrawElements(mode, elementCount, elementType, 0L);
+        return this;
     }
 
-    /** Binds (flushing pending configuration) and invokes glDrawElements from the captured element buffer. */
+    /** Binds (capturing on first use) and invokes glDrawElements from the captured element buffer. */
+    @Override
     public GLVertexArray drawElements(int mode, int count, int type) {
-        blush(NO_TARGET);
+        bindVertexArray();
         glDrawElements(mode, count, type, 0L);
         return this;
+    }
+
+    /**
+     * Not on a VAO: client-memory indices need element buffer {@code 0}, and a bound VAO would
+     * capture that unbind — clobbering its own element binding. Use an EBO
+     * ({@link #elementArrayBuffer} + {@link #drawElements(int)}) or raw GL.
+     */
+    @Override
+    public GLVertexArray drawElements(int mode, ElementSource indices) {
+        throw new IllegalStateException("client-memory indices don't mix with a bound VAO — use an EBO (elementArrayBuffer + drawElements(mode)) or raw GL");
+    }
+
+    /**
+     * Releases this wrapper (the same contract as every Glow wrapper's {@code delete()}): deletes
+     * the GL name if generated and forgets the captured state — the wrapper is blank afterwards;
+     * binding it again generates a fresh VAO and re-captures the composition. Call on the GL
+     * thread, like every {@code glDelete*}.
+     */
+    public void delete() {
+        if (name[0] != UNINITIALIZED) {
+            glDeleteVertexArrays(1, name, 0);
+            name[0] = UNINITIALIZED;
+        }
+        captured = false;
+        vertexCount = elementCount = 0;
+        elementType = GL_UNSIGNED_SHORT;
     }
 }

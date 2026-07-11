@@ -14,14 +14,14 @@ closed. What exists now, all verified:
 
 | Area | State |
 |---|---|
-| **glam layer** | Full 102-method contract (`glam-dummy`) implemented by three providers: `glam-opengl-lwjgl` (desktop GL), `glam-opengles-lwjgl` (ES via LWJGL), `glam-opengles-android` (Android GLES20/30). Constants live once in the `glam-constants` base project all providers depend on (`api`). `./gradlew checkGlamParity` fails the build on any signature divergence. |
+| **glam layer** | Full 118-method contract (`glam-api`) implemented by three providers: `glam-opengl-lwjgl` (desktop GL), `glam-opengles-lwjgl` (ES via LWJGL), `glam-opengles-android` (Android GLES20/30). Constants live once in the `glam-constants` base project all providers depend on (`api`). `./gradlew checkGlamParity` fails the build on any signature divergence. |
 | **Programs & shaders** | `GLShader`, `GLProgram` (lazy compile/link), `GLUniform`/`GLAttrib` handles resolved on first use; unresolved handles are silent no-ops at location −1, as in raw GL. |
 | **Textures** | Deferred parameters/uploads, `TextureSource` decoupling, cube-map faces, explicit null-data allocation for FBO attachments, and the `FlowControl` streaming engine with public `setFlow(...)` (`Limit`/`Gate`/`Bandwidth`). |
 | **FBO/RBO** | Attachments (color/depth/stencil/depth-stencil), completeness checks (`assertComplete`/`requireComplete`), multisample renderbuffer storage. Attaching flushes the attachee's pending storage first (documented, visible bind — no restore). |
-| **Vertex data** | `VertexData`: fluent typed recording with **inferred interleaved layout**; draws client-side (GL 2.x) *and* serves as `VertexSource` for VBOs/VAOs. |
-| **VBO/VAO** | `GLBuffer` (deferred `bufferData`/`bufferSubData`, from raw bytes or recorders) and `GLVertexArray` (true VAO capturing attrib pointers + element binding at first bind — core-profile ready). |
+| **Vertex data** | `VertexData`/`ElementData`: fluent typed recording with **inferred interleaved layout** — pure data holders, **zero GL calls** (all vertex-drawing GL lives in the composition classes). All three traditional specification styles are first-class: immediate mode (`GLPrimitives` — glBegin/glEnd incl. the classic `vertex*`/`color*` vocabulary, `end()` draws), per-draw vertex arrays (`GLVertexAttribPointers` — VBO/client mixed over plain `VertexSource`s; `GLBuffer` implements `VertexSource`), and true VAOs (`GLVertexArray`). |
+| **VBO/VAO** | `GLBuffer` (deferred `bufferData`/`bufferSubData`; recorder overloads are a **handoff** — bytes, layout, and counts are copied into pre-allocated staging at the call, so recorders can be reset/refilled immediately) and the `GLVertexAttribPointers` → `GLVertexArray` hierarchy: per-draw pointer composition over any VBO/client mix, or the VBO-only subclass capturing a true VAO at first bind (core-profile ready). Profile legality is the user's contract with GL — no guardrails, by design. |
 | **Indexed faces** | `IndexWriter` trait (`face`/`quad`/`polygon`/`index`) + `ElementData` recorder with automatic `GL_UNSIGNED_SHORT`/`INT` selection; client-side `drawElements` and EBO/VAO paths. |
-| **Tests** | 29 unit tests incl. `DeferralContractTest` (glam-dummy proves "no hidden GL work"), layout inference, index promotion, `FlowControl`, pixel addressing. The tests already caught and fixed three real bugs (NIO byte-order views, `grab` position math, VAO count-snapshot ordering). |
+| **Tests** | 29 unit tests incl. `DeferralContractTest` (glam-api proves "no hidden GL work"), layout inference, index promotion, `FlowControl`, pixel addressing. The tests already caught and fixed three real bugs (NIO byte-order views, `grab` position math, VAO count-snapshot ordering). |
 | **Rendering verification** | `glow-verify`: hidden GLFW contexts (2.1 compat + 3.2 core), analytical pixel probes over the core scenes plus a flat-to-textured "sampler ladder" that self-diagnoses driver quirks — **all passing on Apple M3 Max**; multi-frame rendering with event pumping for hidden-window robustness; runs under xvfb/Mesa on Linux CI. |
 | **Demos** | All scenes live in the backend-agnostic `glow-scenes` module (the *what*); eight desktop shells (GLFW ×6, Swing, SWT — the *where*), each verified with real window runs; `-Pframes=N` auto-close for scripted runs. |
 | **Android** | `glow-app` APK builds and draws the `glow-scenes` classes — identical to what the desktop demos draw — over `glam-opengles-android` on a `GLSurfaceView`. |
@@ -55,16 +55,28 @@ test*, and pixel-verified CI.
 - **Type-checked uniform setters** (ancestor's `GLUniform.check`) — worth having only as an
   explicit opt-in (`strict()` variant), since it requires program introspection. Not started.
 - **`GLShaderFile` hot-reload** — opt-in file-watching shader subclass. Not started.
+- **Opt-in GL error checking** — the old hidden per-bind `glGetError` is removed (it consumed the
+  caller's raw-GL error state and mislabeled errors). A *convenience* checking concept is still
+  wanted eventually, but strictly opt-in: the `checked()` hook in `GLObject.enqueue` is where a
+  debug mode would inject per-update checks. Not started, deliberately.
 - **UBOs, instancing, transform feedback, samplers objects** — beyond the bread-and-butter remit;
   add only when a real use asks for it (raw GL interop covers the exotic meanwhile).
-- **Maven Central publishing** — signing, `maven-publish` wiring; and a license decision
-  (ancestor `dualuse/glow` was LGPL v3). The group is `io.github.dualuse` (set in the root build,
-  so included-build consumption already uses the final coordinates). Until then the README
-  documents consumption as a Gradle included build.
-- **Artifact naming rethink (bookmarked)** — before publishing, consider hiding the `-core`
-  suffix (artifact `glow` instead of `glow-core`) and folding the glam providers into one `glam`
-  artifact with backend **classifiers** (plain `glam` = the dummy contract, `glam:opengl-lwjgl`
-  etc. for providers).
+- **Maven Central publishing** — signing, `maven-publish` wiring. The version is decided: derived
+  from git history (`git describe` over `v*` tags — tag `v0.1.0` builds `0.1.0`, between tags
+  `X.Y.Z-N-g<sha>[-dirty]`; `./gradlew printVersion` shows it; CI clones non-shallow). The
+  license is decided: **MIT**
+  (LICENSE at the root; the lineage concern resolved — the public `dualuse/glow` ancestor's code,
+  including the carried `FlowControl`, has Philipp Holzschneider as the sole commit author, so the
+  LGPL v3 label of that repo does not constrain relicensing one's own work). The group is
+  `io.github.dualuse` (set in the root build, so included-build consumption already uses the
+  final coordinates). Until then the README documents consumption as a Gradle included build.
+- **Artifact naming (resolved)** — `glam-dummy` is renamed **`glam-api`** (the SLF4J-style name
+  for "compile against the API, one provider answers at runtime"), and the coordinates use the
+  AndroidX pattern: the **group `io.github.dualuse.glow` carries the project**, artifacts keep
+  their module names (`glow-core` stays — future optional wrapper add-ons sit alongside it;
+  `glam-*` marks the deliberately separable backend layer). The classifier idea is off the
+  table: classifier variants share one POM, so providers with different dependencies (LWJGL vs.
+  none vs. Android) cannot be classifiers of one artifact.
 - **Windows CI leg** — the demo/verify path is OS-parameterized already; add a `windows-latest`
   job when needed.
 - **glow-app on-device test** — the APK builds in CI; an emulator instrumentation run would close
@@ -77,7 +89,7 @@ test*, and pixel-verified CI.
 1. **Every new method is either thin sugar or an explicit, named behaviour.** If it hides a
    `glGet*`, a recompile, or a state save/restore, it must say so in its name and its Javadoc.
 2. **Bind means bind.** The default never restores prior state; save/restore is the opt-in variant.
-3. **Depend on the contract, not a backend.** New wrapper code compiles against `glam-dummy`; new GL
+3. **Depend on the contract, not a backend.** New wrapper code compiles against `glam-api`; new GL
    calls are added to the contract *and* every provider in the same change — `checkGlamParity`
    enforces it.
 4. **It must keep working next to raw GL.** No wrapper may assume it owns the GL state machine.
