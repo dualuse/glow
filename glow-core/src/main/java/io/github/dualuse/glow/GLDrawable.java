@@ -2,13 +2,13 @@ package io.github.dualuse.glow;
 
 /**
  * Something that can be drawn — the {@code drawArrays}/{@code drawElements} surface shared by
- * every vertex-drawing strategy: {@link GLVertexAttribPointer} (pointers applied per draw, the
+ * every vertex-drawing strategy: {@link GLVertexAttrib} (pointers applied per draw, the
  * GL&nbsp;2.x / ES&nbsp;2.0 model) and {@link GLVertexArray} (a true VAO, captured once) are both
  * {@code GLDrawable}s that differ only in <em>how</em> the vertex sources reach the pipeline.
  * Hold this type where the strategy shouldn't matter:
  * <pre>
  *   GLDrawable mesh = coreProfile ? new GLVertexArray(vbo)
- *                                 : new GLVertexAttribPointer(vbo);
+ *                                 : new GLVertexAttrib(vbo);
  *   // per frame:
  *   mesh.drawArrays(GL_TRIANGLES);
  * </pre>

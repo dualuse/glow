@@ -9,7 +9,7 @@ import io.github.dualuse.glow.GLShader;
 import io.github.dualuse.glow.GLTexture;
 import io.github.dualuse.glow.GLUniform;
 import io.github.dualuse.glow.GLVertexArray;
-import io.github.dualuse.glow.GLVertexAttribPointer;
+import io.github.dualuse.glow.GLVertexAttrib;
 import io.github.dualuse.glow.VertexData;
 import io.github.dualuse.glow.model.ComponentType;
 import io.github.dualuse.glow.model.PixelType;
@@ -68,6 +68,7 @@ public class RenderVerifier {
         long window = window(2, 1, false);
         clearScene();
         triangleScene();
+        constantAttributeScene();
         indexedQuadScene();
         framebufferScene();
         streamingTextureScene();
@@ -113,11 +114,48 @@ public class RenderVerifier {
         glClearColor(0f, 0f, 0f, 1f);
         glClear(GL_COLOR_BUFFER_BIT);
         program.useProgram();
-        new GLVertexAttribPointer(triangle).drawArrays(GL_TRIANGLES);
+        new GLVertexAttrib(triangle).drawArrays(GL_TRIANGLES);
         glFinish();
 
         probe("triangle/center", W / 2, H / 2, 255, 128, 0);
         probe("triangle/outside", 4, H - 4, 0, 0, 0);
+
+        program.delete();
+    }
+
+    /**
+     * A constant vertex attribute: positions come from an array, the color from a single
+     * glVertexAttrib3f value read by every vertex (disabled array + current generic attribute —
+     * the mechanism, NOT stride 0, which the spec defines as "tightly packed").
+     */
+    static void constantAttributeScene() {
+        GLProgram program = new GLProgram(
+                new GLShader(GL_VERTEX_SHADER,
+                        "attribute vec2 position;" +
+                        "attribute vec3 color;" +
+                        "varying vec3 v_color;" +
+                        "void main() { v_color = color; gl_Position = vec4(position, 0.0, 1.0); }"),
+                new GLShader(GL_FRAGMENT_SHADER,
+                        "varying vec3 v_color;" +
+                        "void main() { gl_FragColor = vec4(v_color, 1.0); }"))
+                .bindAttribLocation(0, "position")   // compat contexts: attribute 0 aliases glVertex and
+                .bindAttribLocation(1, "color");     // must be an enabled ARRAY - pin the constant elsewhere
+        GLAttrib position = program.getAttrib("position");
+        GLAttrib color = program.getAttrib("color");
+
+        VertexData triangle = new VertexData()
+                .attrib2f(position, -0.8f, -0.8f)
+                .attrib2f(position,  0.8f, -0.8f)
+                .attrib2f(position,  0.0f,  0.8f);
+
+        glClearColor(0f, 0f, 0f, 1f);
+        glClear(GL_COLOR_BUFFER_BIT);
+        program.useProgram();
+        new GLVertexAttrib(triangle).constant3ub(color, 0, 128, 255).drawArrays(GL_TRIANGLES); // the ub path proves the [0,1] normalization on real GL
+        glFinish();
+
+        probe("constant/center", W / 2, H / 2, 0, 128, 255);
+        probe("constant/outside", 4, H - 4, 0, 0, 0);
 
         program.delete();
     }
@@ -142,7 +180,7 @@ public class RenderVerifier {
         glClearColor(0f, 0f, 0f, 1f);
         glClear(GL_COLOR_BUFFER_BIT);
         program.useProgram();
-        new GLVertexAttribPointer(corners).drawElements(GL_TRIANGLES, faces);
+        new GLVertexAttrib(corners).drawElements(GL_TRIANGLES, faces);
         glFinish();
 
         probe("indexed/center", W / 2, H / 2, 0, 255, 128);
@@ -178,7 +216,7 @@ public class RenderVerifier {
                 .attrib2f(position, -1f, -1f).attrib2f(position, 1f, -1f)
                 .attrib2f(position, 1f, 1f).attrib2f(position, -1f, 1f);
         ElementData faces = new ElementData().quad(0, 1, 2, 3);
-        GLVertexAttribPointer mesh = new GLVertexAttribPointer(quad);
+        GLVertexAttrib mesh = new GLVertexAttrib(quad);
 
         // a real app's frame: FBO pass, then sample it to the screen — idempotent, presented
         // over a few frames like any live render loop
@@ -237,7 +275,7 @@ public class RenderVerifier {
                 .attrib2f(position, -1f, -1f).attrib2f(position, 1f, -1f)
                 .attrib2f(position, 1f, 1f).attrib2f(position, -1f, 1f);
         ElementData faces = new ElementData().quad(0, 1, 2, 3);
-        GLVertexAttribPointer mesh = new GLVertexAttribPointer(quad);
+        GLVertexAttrib mesh = new GLVertexAttrib(quad);
 
         // idempotent frame, run for a few presented frames (see framebufferScene)
         renderFrames(() -> {
@@ -328,7 +366,7 @@ public class RenderVerifier {
                 .attrib2f(position, -1f, -1f).attrib2f(position, 1f, -1f)
                 .attrib2f(position, 1f, 1f).attrib2f(position, -1f, 1f);
         ElementData faces = new ElementData().quad(0, 1, 2, 3);
-        GLVertexAttribPointer mesh = new GLVertexAttribPointer(quad);
+        GLVertexAttrib mesh = new GLVertexAttrib(quad);
 
         int[] rgba = new int[64 * 64];
         int texel = ByteBuffer.wrap(new byte[]{ (byte) 0, (byte) 255, (byte) 0, (byte) 255 })

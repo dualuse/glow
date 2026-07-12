@@ -27,7 +27,7 @@ package io.github.dualuse.glow;
  *       .vertex2f(x2, y2).color3f(0, 0, 1)
  *       .end();                              // glEnd: draws NOW, returns this GLPrimitives
  * </pre>
- * Internally this is nothing exotic: it extends {@link GLVertexAttribPointer} as a single-source
+ * Internally this is nothing exotic: it extends {@link GLVertexAttrib} as a single-source
  * composition over the given {@link VertexData}, which {@code begin()} resets and the painter
  * writes into; {@code end()} validates the painting (no mid-vertex endings) and issues the
  * inherited {@code drawArrays(mode)}. One pre-allocated {@link PrimitivePainter} is reused by
@@ -36,7 +36,7 @@ package io.github.dualuse.glow;
  * attributes. Misuse of the scope throws: a second {@code begin()} while painting (a forgotten
  * {@code end()}), an {@code end()} without a {@code begin()}, writes outside the scope.
  */
-public class GLPrimitives extends GLVertexAttribPointer {
+public class GLPrimitives extends GLVertexAttrib {
     final VertexData store;                             // the explicit backing store — nothing secret
     GLAttrib position, color, texCoord, normal;         // the classic-role mappings (read by the painter)
 
@@ -49,6 +49,23 @@ public class GLPrimitives extends GLVertexAttribPointer {
         super(data);
         this.store = data;
     }
+
+    @Override public GLPrimitives constant1f(GLAttrib attrib, double x) { super.constant1f(attrib, x); return this; }
+    @Override public GLPrimitives constant2f(GLAttrib attrib, double x, double y) { super.constant2f(attrib, x, y); return this; }
+    @Override public GLPrimitives constant3f(GLAttrib attrib, double x, double y, double z) { super.constant3f(attrib, x, y, z); return this; }
+    @Override public GLPrimitives constant4f(GLAttrib attrib, double x, double y, double z, double w) { super.constant4f(attrib, x, y, z, w); return this; }
+    @Override public GLPrimitives constant1fv(GLAttrib attrib, float... v) { super.constant1fv(attrib, v); return this; }
+    @Override public GLPrimitives constant2fv(GLAttrib attrib, float... v) { super.constant2fv(attrib, v); return this; }
+    @Override public GLPrimitives constant3fv(GLAttrib attrib, float... v) { super.constant3fv(attrib, v); return this; }
+    @Override public GLPrimitives constant4fv(GLAttrib attrib, float... v) { super.constant4fv(attrib, v); return this; }
+    @Override public GLPrimitives constant1ub(GLAttrib attrib, int x) { super.constant1ub(attrib, x); return this; }
+    @Override public GLPrimitives constant2ub(GLAttrib attrib, int x, int y) { super.constant2ub(attrib, x, y); return this; }
+    @Override public GLPrimitives constant3ub(GLAttrib attrib, int x, int y, int z) { super.constant3ub(attrib, x, y, z); return this; }
+    @Override public GLPrimitives constant4ub(GLAttrib attrib, int x, int y, int z, int w) { super.constant4ub(attrib, x, y, z, w); return this; }
+    @Override public GLPrimitives constant1ubv(GLAttrib attrib, byte... v) { super.constant1ubv(attrib, v); return this; }
+    @Override public GLPrimitives constant2ubv(GLAttrib attrib, byte... v) { super.constant2ubv(attrib, v); return this; }
+    @Override public GLPrimitives constant3ubv(GLAttrib attrib, byte... v) { super.constant3ubv(attrib, v); return this; }
+    @Override public GLPrimitives constant4ubv(GLAttrib attrib, byte... v) { super.constant4ubv(attrib, v); return this; }
 
     /** Maps the classic {@code glVertex*} role ({@code vertex2f/3f/4f}) onto a modern attribute. */
     public GLPrimitives position(GLAttrib attrib) { this.position = attrib; return this; }

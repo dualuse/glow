@@ -1,6 +1,7 @@
 package io.github.dualuse.glow;
 
 import static io.github.dualuse.glow.GLMethods.glAttachShader;
+import static io.github.dualuse.glow.GLMethods.glBindAttribLocation;
 import static io.github.dualuse.glow.GLMethods.glCompileShader;
 import static io.github.dualuse.glow.GLMethods.glCreateProgram;
 import static io.github.dualuse.glow.GLMethods.glCreateShader;
@@ -58,6 +59,22 @@ public class GLProgram {
     /** @return the handle for the named attribute — the <em>same instance</em> for the same name, so recorders keying on handle identity (like {@link VertexData}) always see one attribute — resolved on the next {@link #useProgram()}. */
     public GLAttrib getAttrib(String name) { return attribs.computeIfAbsent(name, n -> new GLAttrib(this, n)); }
 
+    private static class Binding { final int index; final String name; Binding(int index, String name) { this.index = index; this.name = name; } }
+    private final List<Binding> bindings = new ArrayList<>();
+
+    /**
+     * Binds {@code name} to attribute location {@code index} at link time
+     * ({@code glBindAttribLocation} — recorded now, applied just before the lazy link, and
+     * re-applied on a re-link after {@link #delete()}). Deterministic locations matter e.g. on
+     * desktop <em>compatibility</em> contexts, where attribute 0 aliases {@code glVertex} and
+     * must be an enabled array for anything to draw — pin your positions to 0 there and keep
+     * {@linkplain GLVertexAttrib#constant3f constant attributes} on other locations.
+     */
+    public GLProgram bindAttribLocation(int index, String name) {
+        bindings.add(new Binding(index, name));
+        return this;
+    }
+
     /**
      * Lazy create, compile and link program.
      * also resolve all program-attached Attribs and Uniforms
@@ -84,6 +101,9 @@ public class GLProgram {
                     glAttachShader(handle, shader);
                     glDeleteShader(shader);
                 }
+
+                for (Binding binding : bindings) // pre-link attribute locations, for deterministic layouts
+                    glBindAttribLocation(handle, binding.index, binding.name);
 
                 // link the program
                 glLinkProgram(handle);

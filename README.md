@@ -61,8 +61,8 @@ VertexData triangle = new VertexData()               // layout inferred from the
     .attrib2f(position,  0.6, -0.5).attrib3f(color, 0, 1, 0)
     .attrib2f(position,  0.0,  0.7).attrib3f(color, 0, 0, 1);
 
-GLVertexAttribPointer mesh =                        // the drawer — recorders hold data, not GL
-    new GLVertexAttribPointer(triangle);
+GLVertexAttrib mesh =                        // the drawer — recorders hold data, not GL
+    new GLVertexAttrib(triangle);
 
 // --- per frame, on the GL thread ---
 glClear(GL_COLOR_BUFFER_BIT);
@@ -132,6 +132,21 @@ gl.begin(GL_TRIANGLES)
     .end();                                      // glEnd: draws NOW — steady state allocates nothing
 ```
 
+**Memory-mapped geometry, zero copies.** A `VertexData` can wrap externally supplied memory —
+a `FileChannel.map`ped file, say — with the layout *declared* instead of written (the vertex
+count falls out of the window size). Since recorders hold no GL, the client-pointer path draws
+straight out of the mapping:
+
+```java
+ByteBuffer mapped = channel.map(READ_ONLY, 0, channel.size()).order(nativeOrder());
+
+VertexData mesh = new VertexData(mapped)         // wraps [position, limit) as of this call
+    .attrib3f(position).attrib3f(normal).pad(4).attrib2f(texCoord);   // declared, not written
+
+new GLVertexAttrib(mesh).drawArrays(GL_TRIANGLES);  // pointers into the file itself
+// — or hand it to a GLBuffer like any recording, for the VBO/VAO way
+```
+
 **The same recording, core-profile style.** A `VertexData` doubles as the source for real VBOs
 and VAOs — no re-specification, the inferred layout carries over:
 
@@ -144,7 +159,7 @@ program.useProgram();            // locations must resolve before the VAO's firs
 vao.drawArrays(GL_TRIANGLES);    // exactly the ordering raw GL demands; Glow won't reorder
 ```
 
-**Mixed static + dynamic, GL 2.x style.** `GLVertexAttribPointer` (the VAO's `GLDrawable`
+**Mixed static + dynamic, GL 2.x style.** `GLVertexAttrib` (the VAO's `GLDrawable`
 sibling) re-applies pointers every draw, so each attribute sources independently — a VBO here,
 live client memory there. Core profiles take the VAO way above; on GL 2.x / ES 2.0 this *is* the
 native model:
@@ -152,7 +167,7 @@ native model:
 ```java
 GLBuffer   corners = new GLBuffer().bufferData(positions, GLBuffer.Usage.STATIC_DRAW);
 VertexData colors  = new VertexData();
-GLVertexAttribPointer mesh = new GLVertexAttribPointer(corners, colors);
+GLVertexAttrib mesh = new GLVertexAttrib(corners, colors);
 
 // per frame:
 colors.reset().attrib3f(color, r, g, b). ... ;   // respecify just the dynamic part
@@ -297,7 +312,7 @@ re-enqueues its own remainder.
 | renderbuffer | [`GLRenderbuffer`](glow-core/src/main/java/io/github/dualuse/glow/GLRenderbuffer.java) | deferred storage, incl. multisample |
 | buffer object (VBO) | [`GLBuffer`](glow-core/src/main/java/io/github/dualuse/glow/GLBuffer.java) | deferred `bufferData` from raw bytes or recorders |
 | drawable | [`GLDrawable`](glow-core/src/main/java/io/github/dualuse/glow/GLDrawable.java) | the shared `drawArrays`/`drawElements` surface — hold it where the strategy shouldn't matter |
-| vertex arrays (GL 2.x model) | [`GLVertexAttribPointer`](glow-core/src/main/java/io/github/dualuse/glow/GLVertexAttribPointer.java) | pointers re-applied per draw; composes VBOs and client-memory recordings, freely mixed |
+| vertex arrays (GL 2.x model) | [`GLVertexAttrib`](glow-core/src/main/java/io/github/dualuse/glow/GLVertexAttrib.java) | pointers re-applied per draw; composes VBOs and client-memory recordings, freely mixed |
 | vertex array object | [`GLVertexArray`](glow-core/src/main/java/io/github/dualuse/glow/GLVertexArray.java) | a true VAO (the sibling `GLDrawable`); VBOs only, captured once at first bind |
 | immediate mode | [`GLPrimitives`](glow-core/src/main/java/io/github/dualuse/glow/GLPrimitives.java) | glBegin/glEnd rebuilt: mode + scope + the classic `vertex*`/`color*` vocabulary; `end()` draws |
 | — vertex recording | [`VertexData`](glow-core/src/main/java/io/github/dualuse/glow/VertexData.java) | fluent typed writes, **layout inferred** — a pure data holder (zero GL); feeds the composers above |

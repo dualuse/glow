@@ -27,6 +27,7 @@ public interface GLConstants {
         GL_INT = 0x1404,
         GL_UNSIGNED_INT = 0x1405,
         GL_FLOAT = 0x1406,
+        GL_DOUBLE = 0x140A,              // desktop (not an ES vertex attribute type)
         GL_HALF_FLOAT = 0x140B,          // ES 3.0+ / desktop (ES 2.0 uses GL_HALF_FLOAT_OES)
         GL_HALF_FLOAT_OES = 0x8D61,      // the ES 2.0 half-float token (OES_texture_half_float)
         GL_FIXED = 0x140C;

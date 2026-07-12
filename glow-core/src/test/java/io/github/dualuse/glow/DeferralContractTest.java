@@ -92,6 +92,7 @@ public class DeferralContractTest {
 
         program.getUniform("anything");   // handles register without GL
         program.getAttrib("anything");
+        program.bindAttribLocation(0, "anything"); // pre-link bindings record without GL
 
         assertThrows(MissingProviderException.class, program::useProgram);
     }
@@ -114,7 +115,7 @@ public class DeferralContractTest {
         elements.data();
 
         // drawing is the composition classes' business — the data holders themselves have no GL
-        assertThrows(MissingProviderException.class, () -> new GLVertexAttribPointer(vertices).drawArrays(GL_TRIANGLES));
-        assertThrows(MissingProviderException.class, () -> new GLVertexAttribPointer(vertices).drawElements(GL_TRIANGLES, elements));
+        assertThrows(MissingProviderException.class, () -> new GLVertexAttrib(vertices).drawArrays(GL_TRIANGLES));
+        assertThrows(MissingProviderException.class, () -> new GLVertexAttrib(vertices).drawElements(GL_TRIANGLES, elements));
     }
 }

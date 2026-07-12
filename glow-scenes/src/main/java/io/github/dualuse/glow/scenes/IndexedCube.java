@@ -53,7 +53,7 @@ public class IndexedCube implements Scene {
             .quad(0, 4, 6, 2).quad(1, 3, 7, 5)   // left,   right
             .quad(0, 1, 5, 4).quad(2, 6, 7, 3);  // bottom, top
 
-    final GLVertexAttribPointer mesh = new GLVertexAttribPointer(corners); // the drawer — data holders hold no GL
+    final GLVertexAttrib mesh = new GLVertexAttrib(corners); // the drawer — data holders hold no GL
 
     @Override
     public void render(int width, int height, double seconds) {

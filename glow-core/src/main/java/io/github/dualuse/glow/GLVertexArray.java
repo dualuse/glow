@@ -27,7 +27,7 @@ import static io.github.dualuse.glow.GLConstants.*;
  *   program.useProgram();
  *   vao.drawArrays(GL_TRIANGLES);
  * </pre>
- * This class and {@link GLVertexAttribPointer} are sibling {@link GLDrawable}s: the same buffers
+ * This class and {@link GLVertexAttrib} are sibling {@link GLDrawable}s: the same buffers
  * compose either way, only the mechanism differs — per-draw pointers there, captured-once VAO
  * here. On contexts without VAOs (GL&nbsp;2.x / ES&nbsp;2.0), use the sibling; which one is legal
  * on your context is your contract with GL, not enforced by Glow. Exotic layouts remain raw-GL
@@ -81,7 +81,7 @@ public class GLVertexArray implements GLDrawable {
         if (!captured) {
             int count = Integer.MAX_VALUE;                         // offset pointers — captured into the bound VAO
             for (GLBuffer buffer : buffers)
-                count = Math.min(count, GLVertexAttribPointer.bindBufferPointers(buffer));
+                count = Math.min(count, GLVertexAttrib.bindBufferPointers(buffer));
             vertexCount = buffers.length == 0 ? 0 : count;
 
             if (elements != null) {

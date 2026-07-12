@@ -27,7 +27,7 @@ on the GL thread makes them real. That is why every shell can do
 |---|---|
 | [`SpinningTriangle`](src/main/java/io/github/dualuse/glow/scenes/SpinningTriangle.java) | the root-README example as living code — `GLProgram` + client-side `VertexData`; the one scene shared verbatim with the Android app (and the Swing/SWT shells) |
 | [`ImmediateTriangle`](src/main/java/io/github/dualuse/glow/scenes/ImmediateTriangle.java) | the full glBegin/glEnd experience — `GLPrimitives` with the classic `vertex2f`/`color3f` vocabulary, respecified **every frame**; `end()` draws on the spot (rotation applied CPU-side) |
-| [`DynamicColors`](src/main/java/io/github/dualuse/glow/scenes/DynamicColors.java) | mixed composition, GL 2.x model — static positions in a VBO + colors re-recorded per frame in client memory, drawn through one `GLVertexAttribPointer` |
+| [`DynamicColors`](src/main/java/io/github/dualuse/glow/scenes/DynamicColors.java) | mixed composition, GL 2.x model — static positions in a VBO + colors re-recorded per frame in client memory, drawn through one `GLVertexAttrib` |
 | [`VertexArrayTriangle`](src/main/java/io/github/dualuse/glow/scenes/VertexArrayTriangle.java) | the same triangle, core-profile style: `GLBuffer` (VBO) + `GLVertexArray` (true VAO), GLSL 150 — needs a 3.2 core context |
 | [`IndexedCube`](src/main/java/io/github/dualuse/glow/scenes/IndexedCube.java) | indexed drawing — eight recorded corners, six `ElementData.quad()` faces, a hand-written `uniformMatrix4fv` rotation |
 | [`CheckerboardTexture`](src/main/java/io/github/dualuse/glow/scenes/CheckerboardTexture.java) | texturing — a procedural `int[]` through `TextureDataRGBA`, recorded onto a `GLTexture`, applied on the render loop's first bind |

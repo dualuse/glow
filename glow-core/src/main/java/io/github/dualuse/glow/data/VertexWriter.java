@@ -27,6 +27,9 @@ public interface VertexWriter<T extends VertexWriter<T>> {
 
     private ByteBuffer bufferub(GLAttrib loc, int dim, int count) { return buffer(loc, GL_UNSIGNED_BYTE,YES,dim,count); }
     private ByteBuffer bufferf(GLAttrib loc, int dim, int count) { return buffer(loc,GL_FLOAT,NO,dim,count); }
+    private ByteBuffer bufferd(GLAttrib loc, int dim, int count) { return buffer(loc,GL_DOUBLE,NO,dim,count); }
+    private ByteBuffer bufferus(GLAttrib loc, int dim, int count) { return buffer(loc,GL_UNSIGNED_SHORT,YES,dim,count); }
+    private ByteBuffer bufferui(GLAttrib loc, int dim, int count) { return buffer(loc,GL_UNSIGNED_INT,YES,dim,count); }
     private void bufferfv(GLAttrib loc, int dim, float[] values) {
         assert values.length % dim == 0;
         ByteBuffer b = bufferf(loc,dim,values.length/dim);
@@ -34,7 +37,6 @@ public interface VertexWriter<T extends VertexWriter<T>> {
         b.position(b.position()+values.length*Float.BYTES); // then advance the recording cursor past it
     }
 
-    // todo add more typed attrib specifying functions here, see https://www.khronos.org/registry/OpenGL-Refpages/gl4/html/glVertexAttrib.xhtml
     ///////// FLOATS
 
     //convenience methods for doubles
@@ -54,6 +56,69 @@ public interface VertexWriter<T extends VertexWriter<T>> {
     default T attrib3fv(GLAttrib loc, float... v) { bufferfv(loc,3,v); return self(); }
     default T attrib2fv(GLAttrib loc, float... v) { bufferfv(loc,2,v); return self(); }
     default T attrib1fv(GLAttrib loc, float... v) { bufferfv(loc,1,v); return self(); }
+
+    ///////// DOUBLES (GL_DOUBLE is a desktop-only vertex attribute type — not accepted by ES)
+
+    //single element methods
+    default T attrib4d(GLAttrib loc, double x, double y, double z, double w) { bufferd(loc,4,1).putDouble(x).putDouble(y).putDouble(z).putDouble(w); return self(); }
+    default T attrib3d(GLAttrib loc, double x, double y, double z) { bufferd(loc,3,1).putDouble(x).putDouble(y).putDouble(z); return self(); }
+    default T attrib2d(GLAttrib loc, double x, double y) { bufferd(loc,2,1).putDouble(x).putDouble(y); return self(); }
+    default T attrib1d(GLAttrib loc, double x) { bufferd(loc,1,1).putDouble(x); return self(); }
+
+    //varargs/array elements methods
+    default T attrib4dv(GLAttrib loc, double... v) { bufferdv(loc,4,v); return self(); }
+    default T attrib3dv(GLAttrib loc, double... v) { bufferdv(loc,3,v); return self(); }
+    default T attrib2dv(GLAttrib loc, double... v) { bufferdv(loc,2,v); return self(); }
+    default T attrib1dv(GLAttrib loc, double... v) { bufferdv(loc,1,v); return self(); }
+
+    private void bufferdv(GLAttrib loc, int dim, double[] values) {
+        assert values.length % dim == 0;
+        ByteBuffer b = bufferd(loc,dim,values.length/dim);
+        b.asDoubleBuffer().put(values); // the view is anchored at the reserved slot — write first,
+        b.position(b.position()+values.length*Double.BYTES); // then advance the recording cursor past it
+    }
+
+    ///////// UNSIGNED SHORTS (normalized: 0..65535 maps to [0,1], like the ub family)
+
+    //single element methods
+    default T attrib4us(GLAttrib loc, int x, int y, int z, int w) { bufferus(loc,4,1).putShort((short)x).putShort((short)y).putShort((short)z).putShort((short)w); return self(); }
+    default T attrib3us(GLAttrib loc, int x, int y, int z) { bufferus(loc,3,1).putShort((short)x).putShort((short)y).putShort((short)z); return self(); }
+    default T attrib2us(GLAttrib loc, int x, int y) { bufferus(loc,2,1).putShort((short)x).putShort((short)y); return self(); }
+    default T attrib1us(GLAttrib loc, int x) { bufferus(loc,1,1).putShort((short)x); return self(); }
+
+    //varargs/array elements methods
+    default T attrib4usv(GLAttrib loc, short... v) { bufferusv(loc,4,v); return self(); }
+    default T attrib3usv(GLAttrib loc, short... v) { bufferusv(loc,3,v); return self(); }
+    default T attrib2usv(GLAttrib loc, short... v) { bufferusv(loc,2,v); return self(); }
+    default T attrib1usv(GLAttrib loc, short... v) { bufferusv(loc,1,v); return self(); }
+
+    private void bufferusv(GLAttrib loc, int dim, short[] values) {
+        assert values.length % dim == 0;
+        ByteBuffer b = bufferus(loc,dim,values.length/dim);
+        b.asShortBuffer().put(values);
+        b.position(b.position()+values.length*Short.BYTES);
+    }
+
+    ///////// UNSIGNED INTS (normalized, like ub/us; an ES context needs 3.0+ for integer attribute types)
+
+    //single element methods
+    default T attrib4ui(GLAttrib loc, int x, int y, int z, int w) { bufferui(loc,4,1).putInt(x).putInt(y).putInt(z).putInt(w); return self(); }
+    default T attrib3ui(GLAttrib loc, int x, int y, int z) { bufferui(loc,3,1).putInt(x).putInt(y).putInt(z); return self(); }
+    default T attrib2ui(GLAttrib loc, int x, int y) { bufferui(loc,2,1).putInt(x).putInt(y); return self(); }
+    default T attrib1ui(GLAttrib loc, int x) { bufferui(loc,1,1).putInt(x); return self(); }
+
+    //varargs/array elements methods
+    default T attrib4uiv(GLAttrib loc, int... v) { bufferuiv(loc,4,v); return self(); }
+    default T attrib3uiv(GLAttrib loc, int... v) { bufferuiv(loc,3,v); return self(); }
+    default T attrib2uiv(GLAttrib loc, int... v) { bufferuiv(loc,2,v); return self(); }
+    default T attrib1uiv(GLAttrib loc, int... v) { bufferuiv(loc,1,v); return self(); }
+
+    private void bufferuiv(GLAttrib loc, int dim, int[] values) {
+        assert values.length % dim == 0;
+        ByteBuffer b = bufferui(loc,dim,values.length/dim);
+        b.asIntBuffer().put(values);
+        b.position(b.position()+values.length*Integer.BYTES);
+    }
 
     ///////// UNSIGNED BYTES
     //single element methods

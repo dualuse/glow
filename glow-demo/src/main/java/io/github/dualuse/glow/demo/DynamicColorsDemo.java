@@ -5,7 +5,7 @@ import io.github.dualuse.glow.scenes.DynamicColors;
 /**
  * Mixed-source composition in a GLFW window (GL 2.1 compatibility context):
  * {@link DynamicColors} draws static VBO positions and per-frame client-memory colors through one
- * {@code GLVertexAttribPointer} — the GL 2.x drawing model, pointers reapplied each draw.
+ * {@code GLVertexAttrib} — the GL 2.x drawing model, pointers reapplied each draw.
  */
 public class DynamicColorsDemo {
     public static void main(String[] args) {

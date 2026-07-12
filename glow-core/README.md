@@ -65,10 +65,17 @@ The recorders solve the genuinely tedious parts of GL by *recording what you wri
 
 * [`VertexData`](src/main/java/io/github/dualuse/glow/VertexData.java) implements
   [`VertexWriter`](src/main/java/io/github/dualuse/glow/data/VertexWriter.java): typed fluent
-  writes (`attrib3f(position, ...)`, `attrib4ub(color, ...)`) go into one growing native buffer,
+  writes (`attrib3f(position, ...)`, `attrib4ub(color, ...)`) go into one growing native buffer —
+  in `f`, `d`, `ub`, `us` and `ui` families, each with scalar and bulk `v`-forms (f/d record
+  as-is; the unsigned families are normalized, mapping their integer range to `[0,1]`) —
   and the **interleaved layout — stride, offset, type, normalization — is inferred from the call
   pattern**. It is a **pure data holder — zero GL calls**: drawing its recording is the business
-  of the composition classes (`GLVertexAttribPointer` and friends) it plugs into.
+  of the composition classes (`GLVertexAttrib` and friends) it plugs into. It can also
+  **wrap externally supplied memory** (e.g. a `FileChannel.map`ped file): the constructor
+  snapshots the buffer's `[position, limit)` window, the layout is *declared* with the
+  value-less `attrib3f(position)`/`pad(bytes)` calls, and the vertex count is how many times the
+  declared pattern fits the window — drawable zero-copy via the client-pointer path, or handed
+  to a `GLBuffer` like any recording.
 * [`ElementData`](src/main/java/io/github/dualuse/glow/ElementData.java) implements
   [`IndexWriter`](src/main/java/io/github/dualuse/glow/data/IndexWriter.java): `face(a,b,c)`,
   `quad(a,b,c,d)`, `polygon(rim...)` — all pure expansions to triangle indices, packed on demand
@@ -100,21 +107,25 @@ buffer objects.
   are copied into the buffer's pre-allocated staging space at the call, so the recorder can be
   reset and refilled immediately (steady-state handoffs allocate nothing). Raw `ByteBuffer`s are
   instead kept as references, read at flush time.
-* [`GLVertexAttribPointer`](src/main/java/io/github/dualuse/glow/GLVertexAttribPointer.java) —
+* [`GLVertexAttrib`](src/main/java/io/github/dualuse/glow/GLVertexAttrib.java) —
   the GL 2.x / ES 2.0 drawing model, and **the home of all vertex-drawing GL**: pointers
   **re-applied at every draw**, composing plain `VertexSource`s — `GLBuffer` (which *implements*
   `VertexSource` via its retained handoff; pointers as offsets) and `VertexData` (pointers into
   live client memory), freely mixed. The drawable count is the live minimum over the sources —
   respecify a client source per frame and the composition just draws it. Client-memory indices
-  draw via `drawElements(mode, ElementSource)`. No GL object behind it; nothing to bind or
-  delete.
+  draw via `drawElements(mode, ElementSource)`, and `constant{1..4}{f,fv,ub,ubv}(attrib, ...)` registers a
+  **constant attribute** — one value read by every vertex (GL's disabled-array + current-value
+  mechanism; *not* stride 0, which the spec defines as "tightly packed"); array forms copy at
+  registration, `ub` forms normalize to `[0,1]` (ES 2.0 only has float current-value setters). Beware the desktop
+  compatibility rule that attribute 0 must be an enabled array — `GLProgram.bindAttribLocation`
+  pins locations deterministically. No GL object behind it; nothing to bind or delete.
 * [`GLPrimitives`](src/main/java/io/github/dualuse/glow/GLPrimitives.java) — glBegin/glEnd
   rebuilt as a single-source subclass of the above: `begin(mode)` resets the explicit backing
   store and hands out the one pre-allocated `PrimitivePainter` (classic vocabulary + generic
   `attrib*`); its `end()` validates the painting and **draws on the spot**. Unmapped classic
   roles and scope misuse throw loudly.
 * [`GLVertexArray`](src/main/java/io/github/dualuse/glow/GLVertexArray.java) — a true VAO, the
-  sibling of `GLVertexAttribPointer`: both implement
+  sibling of `GLVertexAttrib`: both implement
   [`GLDrawable`](src/main/java/io/github/dualuse/glow/GLDrawable.java) (the shared
   `drawArrays`/`drawElements` surface — hold that type where the strategy shouldn't matter). The
   constructor accepts **only `GLBuffer`s** (constructing it is the commitment to VBOs — which is
