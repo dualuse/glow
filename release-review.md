@@ -441,20 +441,32 @@ grow-and-drop without copying, cleared handout, per-thread isolation).
 
 ## 3. SMALL — code smell, documentation, hygiene
 
-**S1 — Javadoc doclint noise at publish quality.** Every publishable module maxes the 100-warning
+**S1 ✅ — Javadoc doclint noise at publish quality.** Every publishable module maxes the 100-warning
 display cap (~500 total: missing `@param`/`@return`, undocumented enum constants —
 `ComponentType`, `IndexWriter`, `GLBuffer`, `FlowControl`, …). Fix the glow-core public API ones;
 consider relaxed doclint for the mechanical glam GLMethods mirrors.
+**✅ Handled (2026-07-13):** ~222 genuinely undocumented public members got real docs (every enum
+constant in StorageType/PixelType/ComponentType/the Target/Usage/Attachment/Face enums, all
+writer-family methods, fields, constructors); doclint now runs on every module as
+`all,-missing` with the policy documented in the root build (what `missing` would still add is
+`@param x the x coordinate` boilerplate on ~500 documented one-line fluent methods). Result:
+**zero javadoc warnings across all nine modules**, and reference/HTML/link errors still fail.
 
-**S2 — Dev cruft in public-facing code.** `TextureSource.java:29` `//XXX enum!!!`;
+**S2 ✅ — Dev cruft in public-facing code.** `TextureSource.java:29` `//XXX enum!!!`;
 `GLProgram.java:68` and `VertexWriter.java:37` TODOs; `GLTexture` commented-out `reset()` block and
 no-op `pad(x, 1)` calls; `GLObject.checked()` identity stub + dead `checkEquals`; pointless `flush`
 overrides in GLFramebuffer/GLRenderbuffer; ~40 commented-out lines + the never-configured
 `com.github.gmazzo.buildconfig` plugin in glow-core's build; leftover `HelloGlow.java` (a no-op
 main); glow-demo's dead test wiring (JUnit deps, no `src/test`); GLFramebuffer uses tabs where the
 codebase uses spaces.
+**✅ Handled (2026-07-13):** all of it — XXX/TODOs gone, GLTexture's commented reset() block and
+no-op `pad(x,1)` calls removed, `checked()`+`checkEquals` deleted (enqueue composes directly —
+which also made the README snippet true, see S3), both no-op flush overrides dropped,
+GLFramebuffer retabbed, glow-core's build lost the never-configured buildconfig plugin and the
+commented block, HelloGlow.java and glow-demo's dead JUnit-5 wiring (plus its empty src/test)
+deleted.
 
-**S3 — Documentation nits (register + accuracy).** The README's `enqueue` snippet doesn't match the
+**S3 ✅ — Documentation nits (register + accuracy).** The README's `enqueue` snippet doesn't match the
 actual code (`checked(next)`); "No reflection" is pedantically false (ValueLiterals reflects, error
 path only — add "on any render path"); ci.yml's "4.1 core" comment vs the documented 3.2; root
 README's "renders the core scenes" vs glow-verify's mirrored re-implementations; "every push" vs
@@ -463,21 +475,40 @@ and claims the APK builds in CI (it doesn't); plan.md's register is an internal 
 ("all passing on Apple M3 Max", "bookmarked", war stories) — relocate to issues/ROADMAP or rewrite
 before the public cut. Verify the `Holzschneider/glow-old` link resolves publicly before shipping
 HERITAGE.md.
+**✅ Handled (2026-07-13):** enqueue snippet now matches the code (via the S2 `checked()` removal);
+"No reflection **on any render path**"; ci.yml comment says 3.2 core; the verify bullet says
+"draws its own mirrors of the scene repertoire" and "pushes to `main` and PRs"; `bufferSubData`
+scoped to raw ByteBuffers; plan.md: AGP 8.11.2, APK-builds-locally (CI has no Android leg),
+"M3 Max" register removed, and its preamble now declares it the internal engineering log.
+**The `Holzschneider/glow-old` link is a 404** — de-linked in HERITAGE.md ("not published");
+re-link if/when the repo goes public.
 
-**S4 — Repo hygiene.** Ten tracked `.idea/` files (incl. `misc.xml` pinning a machine-local JDK
+**S4 ✅ — Repo hygiene.** Ten tracked `.idea/` files (incl. `misc.xml` pinning a machine-local JDK
 name) — decide tracked-vs-ignored wholesale; untracked `.idea/editor.xml` and a stray
 `glam-opengles-lwjgl/.idea/` to delete; `.gitignore` lists `local.properties` twice; the version
 catalog lives at the non-standard `versions.toml` (Dependabot/Renovate expect
 `gradle/libs.versions.toml`), carries dead entries (`ext-junit`, `espresso-core`) and is bypassed
 inline in several places (SWT, `junit-bom:5.10.0`, string-coordinate LWJGL deps, no
 `lwjgl-opengles` entry at all).
+**✅ Handled (2026-07-13):** `.idea/` untracked wholesale and ignored (incl. `**/.idea/`; the stray
+`glam-opengles-lwjgl/.idea/` deleted), `.gitignore` rewritten without duplicates; the catalog
+moved to the standard `gradle/libs.versions.toml` (settings' custom-path block dropped), dead
+`ext-junit`/`espresso-core` entries pruned, `lwjgl-opengles` added, and both LWJGL providers now
+use catalog entries. The SWT dependency stays a computed string by necessity (platform-dependent
+artifact name) with its version in the catalog.
 
-**S5 — Build niceties.** `checkGlamParity` isn't wired into `check`/`build` (CI calls it
+**S5 ✅ — Build niceties.** `checkGlamParity` isn't wired into `check`/`build` (CI calls it
 explicitly; a local `./gradlew build` skips it) and its `doLast` captures the script instance
 (config-cache incompatible — latent); no reproducible-archive flags (`preserveFileTimestamps` /
 `reproducibleFileOrder`) for signed artifacts; manifests carry no `Implementation-Version`;
 glam-opengles-android's comment says "API 18, keep reach wide" while code says `minSdk = 24`, and
 its AGP namespace (`io.github.dualuse.glam`) disagrees with the code package (`…glow`).
+**✅ Handled (2026-07-13):** `checkGlamParity` is a `check` dependency of every java module (a
+local `./gradlew build` now runs it) and its `doLast` no longer captures the script instance (the
+extraction regex is local to the action); all archives are reproducible
+(`preserveFileTimestamps=false`, `reproducibleFileOrder=true`) and jars carry
+`Implementation-Title`/`Implementation-Version` (the git-derived version); the Android provider's
+minSdk comment tells the truth and its namespace is `io.github.dualuse.glow.glam`.
 
 **S6 — Assorted code smells.** ValueLiterals: aliased tokens resolve nondeterministically,
 `get(Object)` can throw ClassCastException; VertexData: bare `ArrayIndexOutOfBoundsException` at

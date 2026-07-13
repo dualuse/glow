@@ -27,7 +27,7 @@ jobs:
       - name: Headless rendering verification (pixel probes)
         run: xvfb-run -a ./gradlew --no-daemon :glow-verify:verifyRendering
 
-  # Same suite on macOS — exercises the Apple GL driver (2.1 compat + 4.1 core paths).
+  # Same suite on macOS — exercises the Apple GL driver (2.1 compat + 3.2 core paths).
   macos:
     runs-on: macos-latest
     steps:

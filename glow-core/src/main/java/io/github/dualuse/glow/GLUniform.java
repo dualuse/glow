@@ -13,6 +13,7 @@ import io.github.dualuse.glow.data.UniformWriter;
  */
 public class GLUniform extends UniformWriter implements GLProgram.Input {
     int location;
+    /** The uniform's name in the shader source, or {@code null} for a fixed-location handle. */
     final public String name;
 
     @Override
@@ -24,6 +25,7 @@ public class GLUniform extends UniformWriter implements GLProgram.Input {
         p.parameters.add(this); // register this uniform in p. When p is initialized, this' location is resolved
     }
 
+    /** A fixed-location handle — no program resolution, the location is used as-is. */
     public GLUniform(int location) {
         this.name = ""+location;
         this.location = location;

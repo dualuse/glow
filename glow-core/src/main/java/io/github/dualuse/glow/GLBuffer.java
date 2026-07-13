@@ -39,25 +39,36 @@ public class GLBuffer extends GLObject implements VertexSource {
     @Override protected void delete(int[] names) { glDeleteBuffers(names.length, names, 0); }
     @Override protected int binding(int target) { return glGetInteger(bindingParameterNameForTarget(target)); }
 
+    /** Creates a buffer wrapper; the GL name is generated lazily at first bind. */
     public GLBuffer() { }
+    /** An alias sharing {@code that}'s name cell — both wrappers drive the same GL buffer. */
     public GLBuffer(GLBuffer that) { super(that); }
 
     /** Binds this buffer to the given target and applies all pending updates (leaves it bound). */
     public GLBuffer bindBuffer(Target t) { blush(t.target); return this; }
 
+    /** The buffer bind targets. */
     public enum Target {
+        /** vertex attribute data */
         ARRAY_BUFFER(GL_ARRAY_BUFFER),
+        /** element (index) data */
         ELEMENT_ARRAY_BUFFER(GL_ELEMENT_ARRAY_BUFFER);
 
+        /** The raw GL target enum. */
         public final int target;
         Target(int target) { this.target = target; }
     }
 
+    /** The usage hints handed to {@code glBufferData}. */
     public enum Usage {
+        /** specified per frame, drawn once or twice */
         STREAM_DRAW(GL_STREAM_DRAW),
+        /** specified once, drawn many times */
         STATIC_DRAW(GL_STATIC_DRAW),
+        /** respecified repeatedly, drawn many times */
         DYNAMIC_DRAW(GL_DYNAMIC_DRAW);
 
+        /** The raw GL usage enum. */
         public final int usage;
         Usage(int usage) { this.usage = usage; }
     }

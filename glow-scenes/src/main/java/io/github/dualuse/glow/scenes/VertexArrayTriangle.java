@@ -14,6 +14,9 @@ import static io.github.dualuse.glow.GLConstants.*;
  * before the VAO's first bind captures the pointers.
  */
 public class VertexArrayTriangle implements Scene {
+    /** The core-profile way — context-free; GL objects build lazily at first render. */
+    public VertexArrayTriangle() { }
+
 
     final GLProgram program = new GLProgram(
             new GLShader(GL_VERTEX_SHADER,

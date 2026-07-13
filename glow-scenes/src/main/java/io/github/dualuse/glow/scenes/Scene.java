@@ -11,6 +11,12 @@ package io.github.dualuse.glow.scenes;
  */
 public interface Scene {
 
-    /** Renders one frame at the given framebuffer size, {@code seconds} after the scene started. */
+    /**
+     * Renders one frame.
+     *
+     * @param width   the current framebuffer width in pixels (not window units — Retina differs)
+     * @param height  the current framebuffer height in pixels
+     * @param seconds elapsed time since the scene started, for animation
+     */
     void render(int width, int height, double seconds);
 }

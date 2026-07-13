@@ -18,6 +18,7 @@ public interface VertexSource {
 
 	/** Visits one recorded attribute's memory layout; offsets/strides are in bytes. */
 	interface Layout {
+		/** One attribute's pointer description — the exact {@code glVertexAttribPointer} arguments. */
 		void attrib(GLAttrib attrib, int dim, int type, boolean normalized, int stride, int offset);
 	}
 

@@ -14,6 +14,9 @@ import static io.github.dualuse.glow.GLConstants.*;
  * a fullscreen quad through a {@code sampler2D} uniform.
  */
 public class CheckerboardTexture implements Scene {
+    /** A procedural checkerboard, uploaded once and sampled. — context-free; GL objects build lazily at first render. */
+    public CheckerboardTexture() { }
+
 
     final GLProgram program = new GLProgram(
             new GLShader(GL_VERTEX_SHADER,

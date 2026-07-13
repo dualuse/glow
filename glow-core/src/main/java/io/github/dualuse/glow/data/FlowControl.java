@@ -28,8 +28,10 @@ public interface FlowControl {
 
 	/** A fixed per-request cap: every allocation is granted, but never more than the limit at once. */
 	static public class Limit implements FlowControl {
+		/** The per-flush byte budget. */
 		public double uploadLimit;
 
+		/** @param batchlimit the fixed number of bytes allowed per flush */
 		public Limit(double batchlimit) {
 			this.uploadLimit = batchlimit;
 		}
@@ -45,6 +47,7 @@ public interface FlowControl {
 	 */
 	static public class Gate implements FlowControl {
 		private int permits = 0;
+		/** @param permittedFlow the initial number of permitted bytes; extend with {@link #permit} */
 		public Gate(int permittedFlow) { this.permits = permittedFlow; }
 
 		/** Adds {@code howmuch} bytes to the pool of allocatable permits. */
@@ -68,6 +71,7 @@ public interface FlowControl {
 	 * streaming invisible; exceeding it shows up directly as dropped frames.
 	 */
 	static class Bandwidth implements FlowControl {
+		/** Bytes per second, and the smallest/largest single allocation handed out per flush. */
 		public int bandwidth, min, max;
 		private double timestamp = 0;
 

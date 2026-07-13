@@ -43,7 +43,9 @@ public class ElementData implements IndexWriter<ElementData>, ElementSource {
 
     private ByteBuffer packed = null; // lazily (re)built cache of the packed indices
 
+    /** Creates an empty index recorder. */
     public ElementData() { }
+    /** Creates a recorder pre-filled with the given indices. */
     public ElementData(int... indices) { index(indices); }
 
     /** Appends raw indices verbatim (the {@link IndexWriter} fundamental). */

@@ -16,6 +16,9 @@ import static io.github.dualuse.glow.GLConstants.*;
  * the image visibly sweeps in over ~8 seconds — without ever stalling the render loop.
  */
 public class StreamingGradient implements Scene {
+    /** A gradient re-uploaded every frame — the streaming/throttling path. — context-free; GL objects build lazily at first render. */
+    public StreamingGradient() { }
+
 
     final GLProgram program = new GLProgram(
             new GLShader(GL_VERTEX_SHADER,

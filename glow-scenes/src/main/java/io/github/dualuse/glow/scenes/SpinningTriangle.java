@@ -17,6 +17,9 @@ import static io.github.dualuse.glow.GLConstants.*;
  * {@code glam-opengles-android}.
  */
 public class SpinningTriangle implements Scene {
+    /** A triangle, spinning — context-free; GL objects build lazily at first render. */
+    public SpinningTriangle() { }
+
 
     final GLProgram program = new GLProgram(
             new GLShader(GL_VERTEX_SHADER,

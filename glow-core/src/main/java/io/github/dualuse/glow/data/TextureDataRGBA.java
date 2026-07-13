@@ -13,9 +13,12 @@ import java.nio.ByteBuffer;
  */
 public class TextureDataRGBA extends TextureData {
 
+	/** The backing pixels, one packed int per texel. */
 	public final int rgba[];
+	/** Where the image starts in {@link #rgba}, and ints per scanline. */
 	public final int offset, scan;
 
+	/** Wraps a packed-int RGBA image (a sub-window of a larger scan is fine). */
 	public TextureDataRGBA(int textureWidth, int textureHeight, int rgba[], int textureOffset, int textureScan) {
 		super(textureWidth, textureHeight, Integer.BYTES, PixelType.RGBA, ComponentType.UNSIGNED_BYTE);
 

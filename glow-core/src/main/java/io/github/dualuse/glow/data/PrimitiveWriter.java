@@ -26,13 +26,19 @@ public interface PrimitiveWriter<T extends PrimitiveWriter<T>> extends VertexWri
     ///////// the old vocabulary, mapped onto modern attributes
 
     default T vertex2f(double x, double y) { return attrib2f(position(), x, y); }
+    /** Writes a vertex position (xyz) — the fixed-function {@code glVertex3f} vocabulary. */
     default T vertex3f(double x, double y, double z) { return attrib3f(position(), x, y, z); }
+    /** Writes a vertex position (xyzw). */
     default T vertex4f(double x, double y, double z, double w) { return attrib4f(position(), x, y, z, w); }
 
+    /** Writes an RGB color for the current vertex. */
     default T color3f(double r, double g, double b) { return attrib3f(color(), r, g, b); }
+    /** Writes an RGBA color for the current vertex. */
     default T color4f(double r, double g, double b, double a) { return attrib4f(color(), r, g, b, a); }
 
+    /** Writes a texture coordinate for the current vertex. */
     default T texCoord2f(double u, double v) { return attrib2f(texCoord(), u, v); }
 
+    /** Writes a normal for the current vertex. */
     default T normal3f(double x, double y, double z) { return attrib3f(normal(), x, y, z); }
 }

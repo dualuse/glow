@@ -15,6 +15,9 @@ import static io.github.dualuse.glow.GLConstants.*;
  * they run on the FBO's first bind, after the color texture's storage has been flushed.
  */
 public class RenderToTexture implements Scene {
+    /** Render-to-texture — context-free; GL objects build lazily at first render. */
+    public RenderToTexture() { }
+
     static final int FBO_SIZE = 512;
 
     final SpinningTriangle scene = new SpinningTriangle();

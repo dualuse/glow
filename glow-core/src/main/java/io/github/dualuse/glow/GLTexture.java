@@ -34,9 +34,12 @@ public class GLTexture extends GLObject {
     private static final FlowControl DEFAULT_TEXTURE_UPLOAD_FLOW_CONTROL = requested -> requested;
     private FlowControl constraint = DEFAULT_TEXTURE_UPLOAD_FLOW_CONTROL;
 
+    /** Texture name {@code 0} — the unbound/default texture, an adopted name never deleted by Glow. */
     public final static GLTexture DEFAULT = new GLTexture(0);
 
+    /** Creates a texture wrapper; the GL name is generated lazily at first bind. */
     public GLTexture() { };
+    /** An alias sharing {@code other}'s name cell — both wrappers drive the same GL texture. */
     public GLTexture(GLTexture other) { super(other); }
     private GLTexture(int name) { super(name); }
 
@@ -55,25 +58,32 @@ public class GLTexture extends GLObject {
 
     /** Binds this texture to the given target and applies all pending updates (leaves it bound). */
     public GLTexture bindTexture(Target t) { blush(t.target); return this; }
+    /** The texture targets a {@code GLTexture} can bind to. */
     public enum Target {
+        /** the everyday 2D texture */
         TEXTURE_2D(GL_TEXTURE_2D),
+        /** six 2D faces forming a cube (upload via {@link Face}) */
         TEXTURE_CUBE_MAP(GL_TEXTURE_CUBE_MAP),
+        /** an array of 2D layers (ES 3.0+/desktop) */
         TEXTURE_2D_ARRAY(GL_TEXTURE_2D_ARRAY),
+        /** a volume texture (ES 3.0+/desktop) */
         TEXTURE_3D(GL_TEXTURE_3D);
 
+        /** The raw GL target enum. */
         public final int target;
         Target(int target) { this.target = target; }
     }
 
     /** The six cube map faces — image upload targets for a texture bound to {@code TEXTURE_CUBE_MAP}. */
     public enum Face {
-        POSITIVE_X(GL_TEXTURE_CUBE_MAP_POSITIVE_X),
-        NEGATIVE_X(GL_TEXTURE_CUBE_MAP_NEGATIVE_X),
-        POSITIVE_Y(GL_TEXTURE_CUBE_MAP_POSITIVE_Y),
-        NEGATIVE_Y(GL_TEXTURE_CUBE_MAP_NEGATIVE_Y),
-        POSITIVE_Z(GL_TEXTURE_CUBE_MAP_POSITIVE_Z),
-        NEGATIVE_Z(GL_TEXTURE_CUBE_MAP_NEGATIVE_Z);
+        /** the +X face */ POSITIVE_X(GL_TEXTURE_CUBE_MAP_POSITIVE_X),
+        /** the -X face */ NEGATIVE_X(GL_TEXTURE_CUBE_MAP_NEGATIVE_X),
+        /** the +Y face */ POSITIVE_Y(GL_TEXTURE_CUBE_MAP_POSITIVE_Y),
+        /** the -Y face */ NEGATIVE_Y(GL_TEXTURE_CUBE_MAP_NEGATIVE_Y),
+        /** the +Z face */ POSITIVE_Z(GL_TEXTURE_CUBE_MAP_POSITIVE_Z),
+        /** the -Z face */ NEGATIVE_Z(GL_TEXTURE_CUBE_MAP_NEGATIVE_Z);
 
+        /** The raw GL image target enum. */
         public final int target;
         Face(int target) { this.target = target; }
     }
@@ -82,14 +92,14 @@ public class GLTexture extends GLObject {
     /** set a texture parameter */
     public GLTexture texParameter(int pname, int param) { return enqueue(target->glTexParameteri(target,pname,param)); }
 
+    /** Generates the mipmap chain from level 0 (deferred until the next bind). */
     public GLTexture generateMipmap() { return enqueue(GLMethods::glGenerateMipmap); }
 
-//    /** set a texture using a provided texture source */
-//    public GLTexture texImage2D(int level, TextureSource src) { return texImage2D(level, src.getFormat(), src.getTextureWidth(), src.getTextureHeight(), src); }
-    /** set a texture using a provided texture source */
-
+    /** Uploads a source's full size at the given level (deferred until the next bind). */
     public GLTexture texImage2D(int level, StorageType internalFormat, TextureSource src) { return texImage2D(level, internalFormat, src.getTextureWidth(), src.getTextureHeight(), src); }
+    /** Uploads a source at an explicit size — a smaller source initializes {@code width}×{@code height} and lands as a subimage. */
     public GLTexture texImage2D(int level, StorageType internalFormat, int width, int height, TextureSource src) { return enqueue(target -> texImage2D(target, level, internalFormat.value, width, height, src)); }
+    /** Allocates immutable storage for all {@code levels} at once ({@code glTexStorage2D} — ES 3.0+/desktop; providers fall back where missing). */
     public GLTexture texStorage2D(int levels, StorageType internalFormat, int width, int height) { return enqueue(target -> glTexStorage2D(target, levels, internalFormat.value, width, height)); }
 
     /**
@@ -105,25 +115,18 @@ public class GLTexture extends GLObject {
     public GLTexture texImage2D(Face face, int level, StorageType internalFormat, TextureSource src) {
         return enqueue(target -> texImage2D(face.target, level, internalFormat.value, src.getTextureWidth(), src.getTextureHeight(), src));
     }
+    /** Uploads a source into an existing level's rectangle at the origin. */
     public GLTexture texSubImage2D(int level, int width, int height, TextureSource src) { return texSubImage2D(level, 0,0, width, height, src); }
 
+    /** Uploads a source's full size into an existing level, at the origin. */
     public GLTexture texSubImage2D(int level, TextureSource src) {
         return texSubImage2D(level, 0,0, src.getTextureWidth(), src.getTextureHeight(), src);
     }
 
+    /** Uploads a source into an existing level's sub-rectangle (deferred until the next bind). */
     public GLTexture texSubImage2D(int level, int xOffset, int yOffset, int width, int height, TextureSource src) {
         return enqueue(target -> texSubImage2D(target, level, xOffset, yOffset, width, height, src));
     }
-
-//    public GLTexture reset() {
-//        return enqueue(target->reset(target));
-//    }
-//
-//    protected GLTexture reset(int target) {
-//        delete(); //delete old texture name
-//        bind(target,get()); //bind new one
-//        return this;
-//    }
 
     ///////////////////////// TEXTURE UPLOADING ////////////////////////////////////////////////////
 
@@ -157,8 +160,8 @@ public class GLTexture extends GLObject {
         int uploadWidth = min(width, src.getTextureWidth()), uploadHeight = min(height, src.getTextureHeight());
         int format = src.getFormat().value, type = src.getType().value;
 
-        glPixelStorei(GL_UNPACK_ALIGNMENT, 1); //set unpack alignment and handle it
-        int paddedBytesPerLine = pad(src.getPixelStride()*uploadWidth, 1);
+        glPixelStorei(GL_UNPACK_ALIGNMENT, 1); // with alignment 1, lines are tightly packed
+        int paddedBytesPerLine = src.getPixelStride()*uploadWidth;
 
         //compute the actual bufferSize needed to upload the portion of the source image with padded linesize in mind
         int requestedBufferSize = paddedBytesPerLine * uploadHeight;
@@ -208,8 +211,8 @@ public class GLTexture extends GLObject {
         int uploadWidth = min(width, src.getTextureWidth()), uploadHeight = min(height, src.getTextureHeight());
         int format = src.getFormat().value, type = src.getType().value;
 
-        glPixelStorei(GL_UNPACK_ALIGNMENT, 1); //set unpack alignment and handle it
-        int paddedBytesPerLine = pad(src.getPixelStride()*uploadWidth, 1);
+        glPixelStorei(GL_UNPACK_ALIGNMENT, 1); // with alignment 1, lines are tightly packed
+        int paddedBytesPerLine = src.getPixelStride()*uploadWidth;
 
         int requestedBufferSize = paddedBytesPerLine * uploadHeight;
         int allowedBufferSize = (int) constraint.allocate( requestedBufferSize );

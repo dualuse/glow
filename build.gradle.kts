@@ -34,6 +34,22 @@ allprojects {
 }
 subprojects {
     group = "io.github.dualuse.glow"
+
+    // Reproducible, identifiable artifacts: byte-identical archives for the same sources (a
+    // must once artifacts are signed), and every jar names the exact build it came from.
+    tasks.withType<AbstractArchiveTask>().configureEach {
+        isPreserveFileTimestamps = false
+        isReproducibleFileOrder = true
+    }
+    tasks.withType<Jar>().configureEach {
+        manifest.attributes["Implementation-Title"] = project.name
+        manifest.attributes["Implementation-Version"] = project.version
+    }
+
+    // Contract parity is part of `check`/`build`, not a CI-only extra.
+    plugins.withId("java") {
+        tasks.named("check") { dependsOn(":checkGlamParity") }
+    }
 }
 
 tasks.register("printVersion") {
@@ -53,6 +69,23 @@ tasks.register("printVersion") {
  * base project every provider depends on.
  */
 val glamProviders = listOf("glam-opengl-lwjgl", "glam-opengles-lwjgl", "glam-opengles-android", "glam-record")
+
+/*
+ * Javadoc at publish quality: doclint runs everywhere with the `missing` category relaxed. Every
+ * public member of the glow modules carries at least a summary sentence (driven to zero gaps in
+ * the S1 docs pass; @return-style one-liners are house style); what `missing` would add on top is
+ * @param boilerplate on ~500 documented one-line fluent methods ("@param x the x coordinate") and
+ * per-method prose on the mechanical glam contract mirrors, where the Khronos man pages are the
+ * documentation. Reference errors, bad HTML, and broken links still fail loudly.
+ */
+subprojects {
+    tasks.withType<Javadoc>().configureEach {
+        (options as StandardJavadocDocletOptions).apply {
+            addStringOption("Xdoclint:all,-missing", "-quiet")
+            addStringOption("Xmaxwarns", "1000")
+        }
+    }
+}
 
 /*
  * Platform selection for the desktop shells (glow-demo, glow-verify), computed once here.
@@ -80,17 +113,6 @@ extra["swtArtifact"] = when {
     else -> null
 }
 
-fun extractSignatures(file: File): Set<String> {
-    val signature = Regex("""public\s+static\s+(?:native\s+)?([\w.\[\]<>]+)\s+(gl\w+)\s*\(([^)]*)\)""")
-    return signature.findAll(file.readText()).map { m ->
-        val (ret, name, params) = m.destructured
-        val types = params.split(',').filter { it.isNotBlank() }.joinToString(",") { p ->
-            p.trim().split(Regex("\\s+")).dropLast(1).joinToString(" ") // drop parameter name, keep type
-        }
-        "$ret $name($types)"
-    }.toSet()
-}
-
 tasks.register("checkGlamParity") {
     group = "verification"
     description = "Verifies every glam-* provider implements the exact glam-api GLMethods contract."
@@ -102,6 +124,19 @@ tasks.register("checkGlamParity") {
     providers.values.forEach { inputs.file(it) }
 
     doLast {
+        // local to the action on purpose: capturing a script-level function here would drag the
+        // whole script object into the task's serialized state (configuration-cache hostile)
+        val signature = Regex("""public\s+static\s+(?:native\s+)?([\w.\[\]<>]+)\s+(gl\w+)\s*\(([^)]*)\)""")
+        val extractSignatures = { file: File ->
+            signature.findAll(file.readText()).map { m ->
+                val (ret, name, params) = m.destructured
+                val types = params.split(',').filter { it.isNotBlank() }.joinToString(",") { p ->
+                    p.trim().split(Regex("\\s+")).dropLast(1).joinToString(" ") // drop parameter name, keep type
+                }
+                "$ret $name($types)"
+            }.toSet()
+        }
+
         val contract = extractSignatures(contractSource)
         require(contract.isNotEmpty()) { "no signatures found in glam-api contract — extraction broken?" }
 

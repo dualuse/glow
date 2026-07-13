@@ -17,7 +17,9 @@ import java.util.Map;
 public class ValueLiterals {
 
     // will only be populated on first use (class initialization)
+    /** Error value → {@code GLErrors} field name, resolved reflectively (error paths only). */
     protected final static Map<Integer,String> ERRORS = new ConstantsMap(GLErrors.class);
+    /** Token value → {@code GLConstants} field name, resolved reflectively (error paths only). */
     protected final static Map<Integer,String> CONSTANTS = new ConstantsMap(GLConstants.class);
 
     /** @return the {@code GL_*} name of a constant token value, or its hex literal if unknown. */

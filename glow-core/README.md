@@ -103,7 +103,8 @@ buffer objects.
   [`FlowControl`](src/main/java/io/github/dualuse/glow/data/FlowControl.java) for the budget
   strategies (`Limit`, `Gate`, `Bandwidth`).
 * [`GLBuffer`](src/main/java/io/github/dualuse/glow/GLBuffer.java) — VBO/EBO with deferred
-  `bufferData`/`bufferSubData`. A recorder overload is a **handoff**: bytes, layout, and counts
+  `bufferData`/`bufferSubData` (the latter raw `ByteBuffer`s only). A `bufferData` recorder
+  overload is a **handoff**: bytes, layout, and counts
   are copied into the buffer's pre-allocated staging space at the call, so the recorder can be
   reset and refilled immediately (steady-state handoffs allocate nothing). Raw `ByteBuffer`s are
   instead kept as references, read at flush time.

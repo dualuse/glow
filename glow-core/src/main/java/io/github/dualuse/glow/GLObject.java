@@ -50,7 +50,7 @@ abstract class GLObject {
      */
     @SuppressWarnings("unchecked")
     protected <T> T enqueue(IntConsumer next) {
-        updates = updates.andThen(checked(next));
+        updates = updates.andThen(next);
         return (T) this;
     }
 
@@ -178,28 +178,19 @@ abstract class GLObject {
     /** Deletes the GL names in {@code names} (the concrete {@code glDelete*} call). */
     abstract protected void delete(int[] names);
 
-    // The hook where an OPT-IN convenience error-checking mode would live some day (e.g. wrapping
-    // every enqueued update with a glGetError poll in a debug build). Deliberately an identity
-    // today: Glow performs no hidden glGetError anywhere — it would consume the caller's raw-GL
-    // error state (glGetError reads AND clears) and break the "no magic" promise.
-    private IntConsumer checked( IntConsumer c ) {
-        return c;
-    }
-
-    protected static boolean checkEquals(int expected, int actual) {
-        return expected==actual;
-    }
-
+    /** Asserts {@code actual == expected}, naming both as GL constants — free in production ({@code assert}). */
     protected static int assertConstant(int expected, int actual) {
         assert actual==expected:"Expected: "+ ValueLiterals.constant(expected)+" (was "+ ValueLiterals.constant(actual)+")";
         return actual;
     }
 
+    /** Asserts a GL status value, naming both as GL errors — free in production ({@code assert}). */
     protected static int assertStatus(int expected, int actual) {
         assert actual==expected:"Expected: "+ ValueLiterals.error(expected)+" (was "+ ValueLiterals.error(actual)+")";
         return actual;
     }
 
+    /** Throws unless {@code actual == required} — the always-on status check. */
     protected static int requireStatus(int required, int actual) {
         if (actual!=required)
             throw new IllegalStateException("Required: "+ ValueLiterals.error(required)+" (was "+ ValueLiterals.error(actual)+")");

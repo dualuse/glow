@@ -13,8 +13,8 @@ dependencies {
 
     implementation(platform(libs.lwjgl.bom))
 
-    implementation("org.lwjgl", "lwjgl")
-    implementation("org.lwjgl", "lwjgl-opengl")
+    implementation(libs.lwjgl)
+    implementation(libs.lwjgl.opengl)
 
     testImplementation(libs.junit)
 }

@@ -39,16 +39,19 @@ public class GLProgram {
      * program. Registered handles are drained and resolved on {@link GLProgram#useProgram()}.
      */
     public static interface Input {
+        /** Resolves this handle's GL location against the (linked) program. */
         void getLocation(GLProgram p);
     }
 
     /** The shader stages that make up this program. */
     final public GLShader sources[];
+    /** The linked GL name ({@code 0} = not yet built) and a one-int scratch for {@code glGet*iv} queries. */
     protected int program = 0, info[] = { 0 };
     /** Every uniform/attribute handle registered so far — (re)resolved against the linked program. */
     protected List<Input> parameters = new ArrayList<>();
     private int resolved = 0; // how many of them are resolved against the *current* program
 
+    /** Creates a program from its shader stages — pure configuration, no GL until first use. */
     public GLProgram(GLShader... components) { this.sources = components.clone(); }
 
     private final Map<String, GLUniform> uniforms = new HashMap<>();
@@ -89,7 +92,7 @@ public class GLProgram {
                     int shader = glCreateShader(source.type);
 
                     glShaderSource(shader, source.code); // add the source code to the shader and compile it
-                    glCompileShader(shader); //todo retain shaders if compiled once instead of deleting
+                    glCompileShader(shader);
 
                     glGetShaderiv(shader, GL_COMPILE_STATUS, info,0);
                     if (info[0]==GL_FALSE) { //check COMPILE_STATUS
@@ -136,7 +139,9 @@ public class GLProgram {
             parameters.get(resolved++).getLocation(this);
     }
 
+    /** Resolves a uniform location directly (links lazily first) — prefer {@link #getUniform} handles. */
     public int getUniformLocation(String name) { return glGetUniformLocation(getProgram(),name); }
+    /** Resolves an attribute location directly (links lazily first) — prefer {@link #getAttrib} handles. */
     public int getAttribLocation(String name) { return glGetAttribLocation(getProgram(),name); }
 
     /**

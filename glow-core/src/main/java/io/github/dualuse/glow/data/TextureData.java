@@ -10,11 +10,16 @@ import io.github.dualuse.glow.model.PixelType;
  * implement {@link #grab}.
  */
 public abstract class TextureData implements TextureSource {
+	/** The source image size in pixels. */
 	final public int width, height;
+	/** The channel layout of the client data. */
 	final public PixelType format;
+	/** The per-component data type of the client data. */
 	final public ComponentType type;
+	/** Bytes per pixel of the client data. */
 	final public int bytesPerPixel;
 
+	/** Describes a client-side image: size, pixel stride, and GL format/type. */
 	protected TextureData(int width, int height, int bytesPerPixel, PixelType format, ComponentType type) {
 		this.width = width;
 		this.height = height;

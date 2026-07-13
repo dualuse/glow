@@ -3,11 +3,12 @@ plugins {
 }
 
 android {
-    namespace = "io.github.dualuse.glam"
+    namespace = "io.github.dualuse.glow.glam"   // the code package is io.github.dualuse.glow (the identical-FQCN contract)
     compileSdk = 36
 
     defaultConfig {
-        // GLES 3.0 (glTexStorage2D, VAOs) is available from API 18; keep reach wide.
+        // GLES 3.0 entry points (glTexStorage2D, VAOs) exist from API 18, but 24 is the
+        // lowest level the toolchain and Java 11 bytecode are exercised against.
         minSdk = 24
 
         consumerProguardFiles("consumer-rules.pro")

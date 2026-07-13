@@ -15,6 +15,9 @@ import static io.github.dualuse.glow.GLConstants.*;
  * steady-state painting allocates nothing.
  */
 public class ImmediateTriangle implements Scene {
+    /** The glBegin/glEnd feel — context-free; GL objects build lazily at first render. */
+    public ImmediateTriangle() { }
+
 
     final GLProgram program = new GLProgram(
             new GLShader(GL_VERTEX_SHADER,

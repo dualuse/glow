@@ -36,18 +36,7 @@ dependencies {
         implementation("org.eclipse.platform:$swtArtifact:${libs.versions.swt.get()}") { isTransitive = false }
     else
         compileOnly("org.eclipse.platform:org.eclipse.swt.gtk.linux.x86_64:${libs.versions.swt.get()}") { isTransitive = false }
-
-    testImplementation(platform("org.junit:junit-bom:5.10.0"))
-    testImplementation("org.junit.jupiter:junit-jupiter")
-    testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 }
-
-
-
-tasks.test {
-    useJUnitPlatform()
-}
-
 
 // --- demo run tasks ---------------------------------------------------------------------------
 //

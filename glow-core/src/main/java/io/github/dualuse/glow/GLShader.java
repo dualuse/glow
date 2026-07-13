@@ -14,6 +14,7 @@ public class GLShader {
     /** The GLSL source code. */
     final public String code;
 
+    /** Creates a shader stage from source — pure data; compiled by the owning {@link GLProgram} at link. */
     public GLShader(int type, String code) {
         this.type = type;
         this.code = code;

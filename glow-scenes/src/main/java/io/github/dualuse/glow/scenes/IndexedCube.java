@@ -14,6 +14,9 @@ import static io.github.dualuse.glow.GLConstants.*;
  * hand-written 4x4 matrix passed via {@code uniformMatrix4fv}.
  */
 public class IndexedCube implements Scene {
+    /** An indexed cube — context-free; GL objects build lazily at first render. */
+    public IndexedCube() { }
+
 
     final GLProgram program = new GLProgram(
             new GLShader(GL_VERTEX_SHADER,

@@ -19,12 +19,6 @@ dependencyResolutionManagement {
         mavenCentral()
     }
 
-
-    versionCatalogs {
-        create("libs") {
-            from(files("versions.toml")) // custom path
-        }
-    }
 }
 
 rootProject.name = "glow"

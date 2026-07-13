@@ -14,7 +14,7 @@ already know, plus exactly the boilerplate-killers that make hand-written GL ple
 * **Your GL knowledge transfers 1:1.** Methods keep their OpenGL names (`texImage2D`,
   `useProgram`, `bindFramebuffer`), binds *leave things bound* like `glBind*` does, and raw GL
   calls mix in freely — Glow never assumes it owns the state machine.
-* **No hidden magic — provably.** No reflection, no annotations, no state save/restore behind
+* **No hidden magic — provably.** No reflection on any render path, no annotations, no state save/restore behind
   your back, no automatic recompiles. GL is touched at exactly one kind of moment: an explicit
   bind/use/draw. This isn't a slogan; it's [a test](glow-core/src/test/java/io/github/dualuse/glow/DeferralContractTest.java).
 * **Describe now, render later.** Objects are fully describable *before any GL context exists* —
@@ -364,10 +364,11 @@ Glow's promises are tested, not asserted:
   bind/use/draw ([`DeferralContractTest`](glow-core/src/test/java/io/github/dualuse/glow/DeferralContractTest.java)).
 * **Backend parity is a build failure.** `checkGlamParity` diffs every provider's signatures
   against the contract.
-* **Real pixels on real contexts.** [`glow-verify`](glow-verify/README.md) renders the core
-  scenes on hidden GL 2.1 and 3.2-core contexts and probes pixels against analytically known
-  colors — no golden files, self-diagnosing failures. CI runs it on macOS and Linux
-  (xvfb/Mesa): [.github/workflows/ci.yml](.github/workflows/ci.yml).
+* **Real pixels on real contexts.** [`glow-verify`](glow-verify/README.md) draws its own
+  mirrors of the scene repertoire on hidden GL 2.1 and 3.2-core contexts and probes pixels
+  against analytically known colors — no golden files, self-diagnosing failures. CI runs it on
+  pushes to `main` and PRs, on macOS and Linux (xvfb/Mesa):
+  [.github/workflows/ci.yml](.github/workflows/ci.yml).
 
 ## Demos & Scenes
 

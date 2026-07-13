@@ -14,6 +14,9 @@ import static io.github.dualuse.glow.GLConstants.*;
  * attribute independently sourced from its buffer or from live memory.
  */
 public class DynamicColors implements Scene {
+    /** Mixed sourcing — context-free; GL objects build lazily at first render. */
+    public DynamicColors() { }
+
 
     final GLProgram program = new GLProgram(
             new GLShader(GL_VERTEX_SHADER,

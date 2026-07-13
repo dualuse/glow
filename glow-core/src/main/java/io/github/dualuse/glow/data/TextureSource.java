@@ -28,12 +28,18 @@ public interface TextureSource {
 	 */
 	ByteBuffer grab(int x, int y, int width, int height, ByteBuffer to, int bytesPerLine);
 	
+	/** @return the source image width in pixels */
 	int getTextureWidth();
+	/** @return the source image height in pixels */
 	int getTextureHeight();
+	/** @return bytes per pixel of the client data */
 	int getPixelStride();
+    /** @return bytes per source scanline */
     int getScanlineStride();
 
-	PixelType getFormat(); //XXX enum!!!
+	/** @return the GL pixel format of the client data */
+	PixelType getFormat();
+	/** @return the GL component type of the client data */
 	ComponentType getType(); //enum!!
 	
 	//////////////////////////////////////////////

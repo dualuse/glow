@@ -12,8 +12,8 @@ dependencies {
 
     implementation(platform(libs.lwjgl.bom))
 
-    implementation("org.lwjgl", "lwjgl")
-    implementation("org.lwjgl", "lwjgl-opengles")
+    implementation(libs.lwjgl)
+    implementation(libs.lwjgl.opengles)
 
     testImplementation(libs.junit)
 }
