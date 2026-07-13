@@ -65,6 +65,8 @@ public class CheckerboardTexture implements Scene {
     @Override
     public void render(int width, int height, double seconds) {
         glViewport(0, 0, width, height);
+        glDisable(GL_DEPTH_TEST);  // establish what this scene relies on - scenes share contexts (the app cycles them)
+        glClearColor(0.10f, 0.10f, 0.12f, 1f);
         glClear(GL_COLOR_BUFFER_BIT);
 
         checkerboard.bindTexture(GLTexture.Target.TEXTURE_2D); // binds, then flushes pending work

@@ -52,6 +52,7 @@ public class VertexArrayTriangle implements Scene {
     @Override
     public void render(int width, int height, double seconds) {
         glViewport(0, 0, width, height);
+        glDisable(GL_DEPTH_TEST);  // establish what this scene relies on - scenes share contexts (the app cycles them)
         glClearColor(0.12f, 0.12f, 0.14f, 1f);
         glClear(GL_COLOR_BUFFER_BIT);
 

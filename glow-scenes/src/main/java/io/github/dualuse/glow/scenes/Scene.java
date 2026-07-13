@@ -8,6 +8,11 @@ package io.github.dualuse.glow.scenes;
  * ceremony); just call {@link #render} from whatever thread owns a current GL context. The desktop
  * shells in {@code glow-demo} (GLFW, Swing, SWT) and the Android {@code glow-app} draw the very
  * same scene classes over different glam providers.
+ * <p>
+ * Scenes <b>share a context</b> (the Android app cycles through them on one surface; the
+ * verifier chains them), so each scene establishes the pipeline state it relies on every frame —
+ * e.g. {@code IndexedCube} enables the depth test, everything else disables it. Never assume the
+ * previous frame was yours.
  */
 public interface Scene {
 

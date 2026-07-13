@@ -78,6 +78,7 @@ public class RenderToTexture implements Scene {
         // pass 2: back to the window (plain GL), the rendered texture on a spinning quad
         glBindFramebuffer(GL_FRAMEBUFFER, 0);
         glViewport(0, 0, width, height);
+        glDisable(GL_DEPTH_TEST);  // establish what this scene relies on - scenes share contexts (the app cycles them)
         glClearColor(0.05f, 0.05f, 0.06f, 1f);
         glClear(GL_COLOR_BUFFER_BIT);
 

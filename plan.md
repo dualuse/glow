@@ -23,7 +23,7 @@ closed. What exists now, all verified:
 | **VBO/VAO** | `GLBuffer` (deferred `bufferData`/`bufferSubData`; recorder overloads are a **handoff** — bytes, layout, and counts are copied into pre-allocated staging at the call, so recorders can be reset/refilled immediately) and the sibling `GLDrawable`s `GLVertexAttrib` (per-draw pointer composition over any VBO/client mix, plus `constant{1..4}{f,fv,ub,ubv}` constant attributes — one value for every vertex via the disabled-array mechanism) and `GLVertexArray` (VBO-only, capturing a true VAO at first bind — core-profile ready; client-index draws are ruled out by the type). Profile legality is the user's contract with GL — no guardrails, by design. |
 | **Indexed faces** | `IndexWriter` trait (`face`/`quad`/`polygon`/`index`) + `ElementData` recorder with automatic `GL_UNSIGNED_SHORT`/`INT` selection; client-side `drawElements` and EBO/VAO paths. |
 | **Tests** | 29 unit tests incl. `DeferralContractTest` (glam-api proves "no hidden GL work"), layout inference, index promotion, `FlowControl`, pixel addressing. The tests already caught and fixed three real bugs (NIO byte-order views, `grab` position math, VAO count-snapshot ordering). |
-| **Rendering verification** | `glow-verify`: hidden GLFW contexts (2.1 compat + 3.2 core), analytical pixel probes over the core scenes plus a flat-to-textured "sampler ladder" that self-diagnoses driver quirks; multi-frame rendering with event pumping for hidden-window robustness; runs under xvfb/Mesa on Linux CI. |
+| **Rendering verification** | `glow-verify`: hidden GLFW contexts (2.1 compat + 3.2 core desktop, plus a real ES 2.0 context in glow-verify-es), analytical pixel probes over mirror scenes and differential probes over the real glow-scenes classes plus a flat-to-textured "sampler ladder" that self-diagnoses driver quirks; multi-frame rendering with event pumping for hidden-window robustness; runs under xvfb/Mesa on Linux CI. |
 | **Demos** | All scenes live in the backend-agnostic `glow-scenes` module (the *what*); eight desktop shells (GLFW ×6, Swing, SWT — the *where*), each verified with real window runs; `-Pframes=N` auto-close for scripted runs. |
 | **Android** | `glow-app` APK builds and draws the `glow-scenes` classes — identical to what the desktop demos draw — over `glam-opengles-android` on a `GLSurfaceView`. |
 | **CI** | GitHub Actions: Linux (xvfb) + macOS, running parity, unit tests, Android assembly, and the pixel-probe verifier. |
@@ -80,7 +80,7 @@ test*, and pixel-verified CI.
   none vs. Android) cannot be classifiers of one artifact.
 - **Windows CI leg** — the demo/verify path is OS-parameterized already; add a `windows-latest`
   job when needed.
-- **glow-app on-device test** — the APK builds locally (CI has no Android leg yet, see the release review's B13); an emulator instrumentation run would close
+- **glow-app on-device test** — the APK builds in CI (Linux leg); an emulator instrumentation run would close
   the last loop (managed device with ES 2.0 emulation).
 
 ---

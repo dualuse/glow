@@ -70,6 +70,8 @@ public class StreamingGradient implements Scene {
     @Override
     public void render(int width, int height, double seconds) {
         glViewport(0, 0, width, height);
+        glDisable(GL_DEPTH_TEST);  // establish what this scene relies on - scenes share contexts (the app cycles them)
+        glClearColor(0.10f, 0.10f, 0.12f, 1f);
         glClear(GL_COLOR_BUFFER_BIT);
 
         gradient.bindTexture(GLTexture.Target.TEXTURE_2D); // uploads this frame's slice, reschedules the rest

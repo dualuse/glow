@@ -21,7 +21,8 @@ recipe cannot compile the README's own flagship example (reproduced and fixed in
 > **B12** is fixed at the root (glow-core `compileOnlyApi`), `glam-dummy` is renamed **`glam-api`**
 > (with `MissingProviderException` replacing `DummyOperationException`), **B14** is handled
 > (diagnostics + docs), and **B15** is resolved by design (single-threaded like OpenGL itself,
-> documented as the contract). Of the Big findings only **B13** (CI coverage) remains. Each
+> documented as the contract). All Big findings are now handled — **B13** (CI coverage) was the
+> last, closed 2026-07-13. Each
 > handled finding below carries a ✅ line saying how; the §5 gap list tracks the rest. Of the
 > Medium findings, **M1** (license: MIT), **M2** (git-describe versioning), **M7** (deletion
 > contract), **M8** (hidden glGetError removed), **M9** (guardrail cluster), **M10** (buffer
@@ -32,7 +33,7 @@ recipe cannot compile the README's own flagship example (reproduced and fixed in
 
 ---
 
-## 1. BIG — breaking bugs and design flaws *(B1–B12, B14, B15 ✅ handled · B13 open)*
+## 1. BIG — breaking bugs and design flaws *(B1–B15 ✅ all handled)*
 
 ### Bugs in glow-core
 
@@ -171,13 +172,27 @@ contract module at all (which was then renamed glam-dummy → glam-api). Verifie
 against a real consumer project. glam-api still must be *published* — glow-core's metadata
 references it; tracked in Phase 3.
 
-**B13 — CI verifies much less than the documentation claims.**
+**B13 ✅ — CI verifies much less than the documentation claims.**
 `.github/workflows/ci.yml` never compiles glow-scenes, glow-demo, or glow-app (plan.md's "the APK
 builds in CI" is false — only the backend library `:glam-opengles-android:assembleRelease` builds),
 never compiles glam-opengles-lwjgl at all, and has no ES rendering leg. glow-verify has no
 glow-scenes dependency — it pixel-verifies its own *mirrored re-implementations*, so the showcase
 classes users will copy are never rendered by CI. A PR that breaks any scene, any demo, the app, or
 the ES-LWJGL backend merges green — which is precisely how B10/B11 survived until now.
+**✅ Handled (2026-07-13):** four moves. (1) CI builds **everything**: the Linux leg runs
+`./gradlew build javadoc` — all modules (scenes, demos, glow-app APK, glam-opengles-lwjgl,
+glam-record), all 111 tests, parity (in `check` since S5), warning-free javadoc; macOS builds the
+desktop modules (Android excluded: no SDK on arm64 runners). (2) The verifier now renders the
+**real glow-scenes classes** (8 showcase passes with differential probes — "these two pixels must
+differ" — robust against animation, fatal to black/uniform regressions); 18 → 26 probes.
+(3) New **glow-verify-es** module: the ES2-clean scenes on a real OpenGL ES 2.0 context (GLFW/EGL,
+Mesa) over `glam-opengles-lwjgl` — the Android classpath swap, headless; a B10/B11-class ES2
+violation now fails CI. (4) Proof the probes bite: they immediately caught a real cross-scene
+state leak — `IndexedCube` left `GL_DEPTH_TEST` enabled, blanking every later texture scene on a
+shared context (exactly what the tap-cycling Android app does) — fixed by making every scene
+establish its depth/clear state per frame, with the sharing contract documented in `Scene`.
+The ES leg is built and compiles everywhere but executes only where EGL/ES exists — first executed
+run happens on Linux CI itself.
 
 **B14 ✅ — The same-FQCN provider swap has unhandled consequences that must be addressed at release.**
 All glam artifacts *and glow-core* put classes in the single package `io.github.dualuse.glow`:
@@ -262,7 +277,7 @@ has no `timeout-minutes` (a wedged GLFW loop burns 6 hours), no `concurrency` ca
 Dependabot/Renovate, and xvfb runs with the distro-default screen instead of pinning
 `-screen 0 1280x1024x24`. No Windows leg (the `gradlew.bat`/WGL path is never exercised).
 
-**M5 — CI must cover what the docs claim (closes B13).** Add: compile *all* modules (`./gradlew
+**M5 ✅ — CI must cover what the docs claim (closes B13).** *(Handled 2026-07-13 with B13 — see its ✅ note.)* Add: compile *all* modules (`./gradlew
 assemble` or `build`), build `:glow-app:assembleDebug`, an ES leg (run the verifier over
 glam-opengles-lwjgl, and/or an emulator smoke test), and point glow-verify at the actual
 glow-scenes classes (add the dependency; keep the analytical probes).
@@ -544,6 +559,10 @@ architecture they sit in is worth releasing.
 
 ## 5. The gap list — what stands between here and a release
 
+> **2026-07-13:** the remaining open items have moved to **[release-todo.md](release-todo.md)** —
+> the working list for the v0.1.0 Maven Central release. This section stays as the historical
+> phase record.
+
 Ordered; each phase unblocks the next. **Phase 0 items are decisions — everything else is work.**
 
 ### Phase 0 — decisions (block everything downstream)
@@ -624,14 +643,14 @@ scenes (IndexedMesh, Texture, Framebuffer, StreamingTexture ×120 frames — the
 - [ ] **milestone: `publishToMavenLocal` + clean consumer builds & runs against local repo**
 
 ### Phase 4 — CI that matches the claims
-- [ ] M5 compile everything, build the APK, ES verification leg, verifier renders real glow-scenes
+- [x] M5 compile everything, build the APK, ES verification leg, verifier renders real glow-scenes **(done 2026-07-13, with B13)**
 - [ ] M4 tag-triggered publish workflow (Central Portal), timeouts/concurrency/permissions/badge
 - [ ] optional but recommended: Windows leg
 
 ### Phase 5 — public-repo grooming
-- [ ] S2 cruft sweep; S3 doc corrections; S4 .idea/.gitignore/catalog hygiene
-- [ ] plan.md → issues/ROADMAP or rewrite for a public audience; re-verify HERITAGE links
-- [ ] M13 SWT platform matrix or an honest caveat; M14 scope Android claims to reality
+- [x] S2 cruft sweep; S3 doc corrections; S4 .idea/.gitignore/catalog hygiene **(done 2026-07-13)**
+- [x] plan.md reframed as the internal engineering log, register neutralized; HERITAGE links re-verified (glow-old 404 → de-linked) **(2026-07-13)**
+- [x] M13 SWT platform matrix (demo half) and M14 claims both handled **(2026-07-13)**
 
 ### Explicitly *not* gaps (deliberate, per the design guardrails)
 Type-checked uniform setters, shader hot-reload, UBOs/instancing/transform feedback, emulator

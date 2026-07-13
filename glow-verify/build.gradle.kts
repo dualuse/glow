@@ -13,6 +13,7 @@ val isMacOs = rootProject.extra["isMacOs"] as Boolean
 
 dependencies {
     implementation(project(":glow-core"))
+    implementation(project(":glow-scenes"))     // the REAL showcase classes render under the probes (B13)
     implementation(project(":glam-opengl-lwjgl"))
 
     implementation(platform(libs.lwjgl.bom))

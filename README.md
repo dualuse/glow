@@ -352,6 +352,7 @@ provider on your runtime classpath supplies the real calls. A build-time parity 
 | [glow-demo](glow-demo/README.md) | desktop shells: *where* to draw — GLFW, Swing, SWT | one `run*` Gradle task per demo |
 | [glow-app](glow-app/README.md) | Android shell drawing glow-scenes on a `GLSurfaceView` | the glam swap, live — tap cycles every ES2-clean scene |
 | [glow-verify](glow-verify/README.md) | end-to-end pixel-probe rendering verification | real contexts, analytical expectations, CI |
+| [glow-verify-es](glow-verify-es/README.md) | the same scenes on a real OpenGL ES 2.0 context (EGL/Mesa) | the ES2 machine-check; Linux CI |
 
 ---
 
@@ -364,11 +365,13 @@ Glow's promises are tested, not asserted:
   bind/use/draw ([`DeferralContractTest`](glow-core/src/test/java/io/github/dualuse/glow/DeferralContractTest.java)).
 * **Backend parity is a build failure.** `checkGlamParity` diffs every provider's signatures
   against the contract.
-* **Real pixels on real contexts.** [`glow-verify`](glow-verify/README.md) draws its own
-  mirrors of the scene repertoire on hidden GL 2.1 and 3.2-core contexts and probes pixels
-  against analytically known colors — no golden files, self-diagnosing failures. CI runs it on
-  pushes to `main` and PRs, on macOS and Linux (xvfb/Mesa):
-  [.github/workflows/ci.yml](.github/workflows/ci.yml).
+* **Real pixels on real contexts.** [`glow-verify`](glow-verify/README.md) probes analytical
+  mirror scenes *and renders the real glow-scenes classes* on hidden GL 2.1 and 3.2-core
+  contexts — no golden files, self-diagnosing failures. [`glow-verify-es`](glow-verify-es/README.md)
+  repeats the scene pass on a **real OpenGL ES 2.0 context** over `glam-opengles-lwjgl`, so an
+  ES2-portability regression (the "works on my desktop" trap) fails CI. Every module — scenes,
+  demos, the Android APK, every provider — builds in CI, on pushes to `main` and PRs, on macOS
+  and Linux (xvfb/Mesa): [.github/workflows/ci.yml](.github/workflows/ci.yml).
 
 ## Demos & Scenes
 

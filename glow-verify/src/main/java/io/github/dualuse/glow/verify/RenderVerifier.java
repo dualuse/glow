@@ -1,5 +1,15 @@
 package io.github.dualuse.glow.verify;
 
+import io.github.dualuse.glow.scenes.CheckerboardTexture;
+import io.github.dualuse.glow.scenes.DynamicColors;
+import io.github.dualuse.glow.scenes.ImmediateTriangle;
+import io.github.dualuse.glow.scenes.IndexedCube;
+import io.github.dualuse.glow.scenes.RenderToTexture;
+import io.github.dualuse.glow.scenes.Scene;
+import io.github.dualuse.glow.scenes.SpinningTriangle;
+import io.github.dualuse.glow.scenes.StreamingGradient;
+import io.github.dualuse.glow.scenes.VertexArrayTriangle;
+
 import io.github.dualuse.glow.ElementData;
 import io.github.dualuse.glow.GLAttrib;
 import io.github.dualuse.glow.GLBuffer;
@@ -73,11 +83,24 @@ public class RenderVerifier {
         framebufferScene();
         streamingTextureScene();
         samplerLadderScene();
+
+        // ---------------------------------------- the REAL glow-scenes classes, same context:
+        // the showcase classes users copy are rendered by CI themselves (B13), with smoke-level
+        // differential probes — geometry must be visible over each scene's own background at
+        // t=0 (a B10/B11-class regression renders black or uniform and fails these)
+        showcase("SpinningTriangle",    new SpinningTriangle(),    W / 2, H / 2, 8, 8);
+        showcase("ImmediateTriangle",   new ImmediateTriangle(),   W / 2, H / 2, 8, 8);
+        showcase("DynamicColors",       new DynamicColors(),       W / 2, H / 2, 8, 8);
+        showcase("IndexedCube",         new IndexedCube(),         W / 2, H / 2, 8, 8);
+        showcase("CheckerboardTexture", new CheckerboardTexture(), 144, 128, 176, 128); // adjacent 32px tiles
+        showcase("StreamingGradient",   new StreamingGradient(),   300, 32, 2, 224, 2); // ~300ms x 2MB/s lands the first rows at v=0; r varies along x
+        showcase("RenderToTexture",     new RenderToTexture(),     W / 2, H / 2, 8, 8);
         glfwDestroyWindow(window);
 
         // ------------------------------------------------ GL 3.2 core profile scenes (VBO/VAO)
         window = window(3, 2, true);
         vertexArrayScene();
+        showcase("VertexArrayTriangle", new VertexArrayTriangle(), W / 2, H / 2, 8, 8);
         glfwDestroyWindow(window);
 
         glfwTerminate();
@@ -443,6 +466,51 @@ public class RenderVerifier {
         glfwPollEvents();
         frame.run();
         glFinish();
+    }
+
+    /** Renders a real glow-scenes {@link Scene} at {@code t=0} and requires the two probe points to differ. */
+    static void showcase(String name, Scene scene, int x1, int y1, int x2, int y2) {
+        showcase(name, scene, 0, x1, y1, x2, y2);
+    }
+
+    /**
+     * Same, pumping presented frames for at least {@code warmupMillis} first — for scenes whose
+     * content accrues over wall-clock time (the streaming scene's {@code Bandwidth} budget grants
+     * bytes per elapsed second, and hidden-window frames run in microseconds).
+     */
+    static void showcase(String name, Scene scene, long warmupMillis, int x1, int y1, int x2, int y2) {
+        long until = System.currentTimeMillis() + warmupMillis;
+        do {
+            glfwPollEvents();
+            scene.render(fbW, fbH, 0.0);
+            glfwSwapBuffers(currentWindow);
+        } while (System.currentTimeMillis() < until);
+
+        renderFrames(() -> scene.render(fbW, fbH, 0.0));
+        probeDiffers("scenes/" + name, x1, y1, x2, y2);
+    }
+
+    /**
+     * Differential probe: two points of the back buffer must differ on some channel by more than
+     * the tolerance — "geometry is visible over the background", with no assumption about the
+     * exact colors an animated scene composes.
+     */
+    static void probeDiffers(String name, int x1, int y1, int x2, int y2) {
+        int[] a = pixel(x1, y1), b = pixel(x2, y2);
+        boolean pass = Math.abs(a[0] - b[0]) > TOLERANCE
+                || Math.abs(a[1] - b[1]) > TOLERANCE
+                || Math.abs(a[2] - b[2]) > TOLERANCE;
+
+        checks++;
+        if (!pass) failures++;
+        System.out.printf("%-24s (%3d,%3d,%3d) vs (%3d,%3d,%3d) must differ  %s%n",
+                name, a[0], a[1], a[2], b[0], b[1], b[2], pass ? "ok" : "FAIL");
+    }
+
+    static int[] pixel(int x, int y) {
+        ByteBuffer pixel = ByteBuffer.allocateDirect(4).order(ByteOrder.nativeOrder());
+        glReadPixels((int) (x * scaleX), (int) (y * scaleY), 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, pixel);
+        return new int[] { pixel.get(0) & 0xFF, pixel.get(1) & 0xFF, pixel.get(2) & 0xFF };
     }
 
     /** Reads one pixel of the back buffer and checks it against the expected color ± tolerance. */
