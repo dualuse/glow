@@ -186,7 +186,11 @@ messages are tabled in the [root README's troubleshooting section](../README.md#
 
 The contract is raw OpenGL's, stated once: **single-threaded by design.** OpenGL contexts are
 thread-confined, and so are Glow objects — no call is synchronized, deliberately (locks on every
-`enqueue` would be hidden cost on a hot path, against the library's grain).
+`enqueue` would be hidden cost on a hot path, against the library's grain). The one piece of
+shared machinery, the texture upload scratch, is a per-thread `ThreadLocal` for the same reason:
+a GL thread is heavyweight and long-lived, so each keeps its own lazily allocated, grow-only
+staging buffer — contexts on separate threads never contend, and nothing is allocated until a
+thread's first upload.
 
 * **Construction and configuration touch no GL**, so a background thread may build and configure
   objects — a loader thread describing a texture the render thread binds later is the intended

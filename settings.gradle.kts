@@ -33,6 +33,7 @@ include("glam-opengles-android")
 include("glam-opengles-lwjgl")
 include("glam-opengl-lwjgl")
 include("glam-api")
+include("glam-record")
 include("glow-core")
 include("glow-app")
 

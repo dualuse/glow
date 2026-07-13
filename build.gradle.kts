@@ -52,7 +52,33 @@ tasks.register("printVersion") {
  * failure instead. GLConstants/GLErrors need no check: they exist only once, in the glam-constants
  * base project every provider depends on.
  */
-val glamProviders = listOf("glam-opengl-lwjgl", "glam-opengles-lwjgl", "glam-opengles-android")
+val glamProviders = listOf("glam-opengl-lwjgl", "glam-opengles-lwjgl", "glam-opengles-android", "glam-record")
+
+/*
+ * Platform selection for the desktop shells (glow-demo, glow-verify), computed once here.
+ * Unrecognized platforms get null + a warning instead of a configuration-time failure — only the
+ * demo/verify run tasks actually need natives; building every other module must keep working.
+ */
+val osName = System.getProperty("os.name")!!
+val osArch = System.getProperty("os.arch")!!
+val isArm64 = arrayOf("arm64", "aarch64", "armv8").any(osArch::startsWith)
+
+extra["isMacOs"] = arrayOf("Mac OS X", "Darwin").any(osName::startsWith)
+
+extra["lwjglNatives"] = when {
+    arrayOf("Linux", "SunOS", "Unix").any(osName::startsWith) -> "natives-linux" + if (isArm64) "-arm64" else ""
+    arrayOf("Mac OS X", "Darwin").any(osName::startsWith) -> "natives-macos" + if (isArm64) "-arm64" else ""
+    osName.startsWith("Windows") -> "natives-windows" + if (isArm64) "-arm64" else if (osArch.contains("64")) "" else "-x86"
+    else -> null.also { logger.warn("glow: unrecognized platform $osName/$osArch - LWJGL natives not selected, demos and verifyRendering will not run here") }
+}
+
+// SWT ships one artifact per windowing system x arch (cocoa/gtk/win32), all on Maven Central
+extra["swtArtifact"] = when {
+    arrayOf("Mac OS X", "Darwin").any(osName::startsWith) -> "org.eclipse.swt.cocoa.macosx." + (if (isArm64) "aarch64" else "x86_64")
+    osName.startsWith("Linux") -> "org.eclipse.swt.gtk.linux." + (if (isArm64) "aarch64" else "x86_64")
+    osName.startsWith("Windows") -> "org.eclipse.swt.win32.win32." + (if (isArm64) "aarch64" else "x86_64")
+    else -> null
+}
 
 fun extractSignatures(file: File): Set<String> {
     val signature = Regex("""public\s+static\s+(?:native\s+)?([\w.\[\]<>]+)\s+(gl\w+)\s*\(([^)]*)\)""")

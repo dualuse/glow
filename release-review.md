@@ -369,7 +369,7 @@ the ES2 renderbuffer exceptions, READ/DRAW_FRAMEBUFFER, COLOR_ATTACHMENT1..7, MA
 MAX_COLOR_ATTACHMENTS). (4) The B9-related `formatFor`/`typeFor` fallback now handles the
 integer (`R8I/R16I/R32I` → `GL_RED_INTEGER` + matching type) and `STENCIL_INDEX8` formats.
 
-**M12 — Test coverage is thin exactly where the bugs are.** GLTexture upload/streaming — the most
+**M12 ✅ — Test coverage is thin exactly where the bugs are.** GLTexture upload/streaming — the most
 complex code in the library — has zero direct tests (B2/B3/B5 all lived there); GLProgram failure
 paths untested (B4); VertexWriter bulk paths never byte-checked (B1); UniformWriter zero tests
 (B10); GLBuffer/GLVertexArray/GLFramebuffer logic untested beyond the deferral tripwire;
@@ -379,8 +379,19 @@ pattern proves it works) would catch most of the above cheaply. **◐ Update (20
 39 tests — the VertexWriter bulk paths are now byte-checked, `FlowControl.Bandwidth` is covered
 (starvation, min-block hold-back, max-block clamp), and the providers' heap-buffer guards are
 tested; the GLTexture-streaming, GLProgram, and recording-harness gaps remain.
+**✅ Handled (2026-07-13):** the recording harness exists — **`glam-record`**, a fourth
+contract-parity-checked provider whose `GLMethods` logs every call to `GLRecorder.CALLS`
+(deterministic names/locations, configurable compile/link status) instead of throwing or drawing.
+glam-api stays the tripwire (proves what must NOT touch GL); glam-record is the witness (proves
+what reaches GL, in order, with which arguments). Its `src/test` hosts 14 call-sequence tests
+covering exactly the listed gaps: GLTexture upload/streaming (one-blow, line-exact throttled
+resumption across binds, starvation re-queue + recovery, smaller-source alloc+sub), GLProgram
+(attach→bindAttribLocation→link order, compile/link failure cleanup incl. half-built-program
+discard and retry-on-next-use, once-per-link resolution), UniformWriter landings, GLBuffer handoff
+flush, GLVertexAttrib draw discipline, GLVertexArray capture-once, GLFramebuffer
+attach+completeness. 97 + 14 = 111 tests.
 
-**M13 — Demo/consumption portability is macOS-arm64-shaped.**
+**M13 ◐ — Demo/consumption portability is macOS-arm64-shaped.**
 SWT is hard-pinned to `org.eclipse.swt.cocoa.macosx.aarch64` (glow-demo/build.gradle.kts:35) — the
 demo crashes on every other platform while the docs present it platform-neutrally; the LWJGL
 natives selector has a broken 32-bit-Windows branch (string-concat produces the nonexistent
@@ -388,17 +399,43 @@ natives selector has a broken 32-bit-Windows branch (string-concat produces the 
 README's only consumption path (`includeBuild`) configures the AGP modules too — a desktop consumer
 without an Android SDK likely fails at configuration (untested on a clean machine; the scratch test
 ran where an SDK exists).
+**◐ Update (2026-07-13):** the demo/verify half is handled — platform selection is computed once
+in the root build and shared: SWT now resolves the matching artifact per windowing system × arch
+(cocoa/gtk/win32, both arches; unknown platforms keep compiling via a compile-only fallback), the
+LWJGL natives selector covers macOS/Linux/Windows on x86_64+arm64 with the broken
+`natives-windowsnatives-windows-x86` concat fixed (`-x86`), and unrecognized platforms get a
+warning + skipped natives instead of a configuration-time `throw` that broke every Gradle task.
+`-XstartOnFirstThread` stays macOS-only, per task. Demos remain routinely exercised on macOS only
+(by design — "ok-ish"); Linux/Windows now resolve the right artifacts but are less traveled. The
+**includeBuild-without-Android-SDK consumption question remains open**.
 
-**M14 — Android/ES claims overstate.** The shipped app draws only `SpinningTriangle`
+**M14 ✅ — Android/ES claims overstate.** The shipped app draws only `SpinningTriangle`
 ("drawn unchanged on desktop and Android" in the README's module table overstates), and per
 B10/B11 three of six scenes are not actually strict-ES2-clean. Either make the claims true (fix +
 ES CI leg + more scenes in the app) or scope the claims down.
+**✅ Handled (2026-07-13):** the spec-violation half died with B10/B11 (fixed 07-07); today every
+scene shader carries ES2 precision qualifiers except `VertexArrayTriangle` — deliberately the
+core/ES3 showcase. Done now: (1) claims scoped to exactly what is true — root table, glow-app and
+glow-scenes READMEs name the ES2 set and its one documented exception; (2) `GlowActivity` cycles
+through all seven ES2-clean scenes on tap (scene index advanced via `queueEvent` on the GL
+thread). Machine-checking the ES2 claim (RenderVerifier over `glam-opengles-lwjgl` on a Mesa ES2
+context) is folded into **B13**'s Linux CI leg, where it belongs. Device tap-through: owner's
+court.
 
-**M15 — The shared upload scratch buffer is a heavyweight hidden global.** `GLTexture.java:130-131`
+**M15 ✅ — The shared upload scratch buffer is a heavyweight hidden global.** `GLTexture.java:130-131`
 allocates 10 MB of direct memory the moment the class loads (even if the app never uploads), shared
 globally, growing forever; one branch (`texSubImage2D` partial-permit path, `:207-220`) touches it
 *without* the lock its siblings hold; `ensureCapacity` reallocates on exact fit (`>` vs `>=`) and
 pointlessly copies stale bytes. Consider lazy allocation and a documented cap.
+**✅ Handled (2026-07-13):** replaced with a **per-thread scratch** (`ThreadLocal<ByteBuffer>`,
+package-visible `transferBuffer(int)`): lazily allocated at a thread's first upload (nothing at
+class load), grow-only, reallocated at the requested size when too small with the outgrown buffer
+dropped to the GC (no stale-byte copy — scratch content never survives an upload), and exact fits
+reuse. The `synchronized(LOCK)` blocks are **removed entirely** — a lock contradicted the B15
+single-context-per-thread contract and was inconsistently applied anyway; per-thread ownership
+makes every branch uniform and lock-free. A GL thread is heavyweight and long-lived, so the
+scratch lives and dies with it. Covered by `TransferScratchTest` (4 tests: exact-fit reuse,
+grow-and-drop without copying, cleared handout, per-thread isolation).
 
 ---
 

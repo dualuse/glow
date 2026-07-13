@@ -8,6 +8,7 @@ material = "1.13.0"
 
 lwjgl = "3.3.6"
 lwjgl3-awt = "0.2.3"
+swt = "3.131.0"
 
 [libraries]
 junit = { group = "junit", name = "junit", version.ref = "junit" }

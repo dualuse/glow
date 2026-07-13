@@ -346,10 +346,11 @@ provider on your runtime classpath supplies the real calls. A build-time parity 
 | [glam-opengl-lwjgl](glam-opengl-lwjgl/README.md) | desktop OpenGL provider (LWJGL 3) | 2.1 compat up to core profiles; macOS quirks handled |
 | [glam-opengles-lwjgl](glam-opengles-lwjgl/README.md) | OpenGL ES provider (LWJGL 3) | ES 2.0 base, ES 3.0 for VAOs/blit/texStorage |
 | [glam-opengles-android](glam-opengles-android/README.md) | Android GLES provider | 1:1 delegation to `android.opengl.GLES20/30` |
+| [glam-record](glam-record/README.md) | recording provider (test double): every call logs instead of drawing | hosts the call-sequence behavior tests; not published |
 | [glow-core](glow-core/README.md) | **the library** — everything in the table above | zero platform dependencies |
-| [glow-scenes](glow-scenes/README.md) | renderable scenes: *what* to draw, zero platform code | drawn unchanged on desktop and Android |
+| [glow-scenes](glow-scenes/README.md) | renderable scenes: *what* to draw, zero platform code | ES2-clean by construction (one documented ES3 exception); the Android app cycles them all |
 | [glow-demo](glow-demo/README.md) | desktop shells: *where* to draw — GLFW, Swing, SWT | one `run*` Gradle task per demo |
-| [glow-app](glow-app/README.md) | Android shell drawing glow-scenes on a `GLSurfaceView` | the glam swap, live |
+| [glow-app](glow-app/README.md) | Android shell drawing glow-scenes on a `GLSurfaceView` | the glam swap, live — tap cycles every ES2-clean scene |
 | [glow-verify](glow-verify/README.md) | end-to-end pixel-probe rendering verification | real contexts, analytical expectations, CI |
 
 ---

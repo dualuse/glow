@@ -31,7 +31,6 @@ import static java.nio.ByteBuffer.allocateDirect;
  * <em>adopted</em> name, which {@link #delete()} never releases.
  */
 public class GLTexture extends GLObject {
-    private static final Object LOCK = new Object();
     private static final FlowControl DEFAULT_TEXTURE_UPLOAD_FLOW_CONTROL = requested -> requested;
     private FlowControl constraint = DEFAULT_TEXTURE_UPLOAD_FLOW_CONTROL;
 
@@ -128,8 +127,27 @@ public class GLTexture extends GLObject {
 
     ///////////////////////// TEXTURE UPLOADING ////////////////////////////////////////////////////
 
-    static final private int INITIAL_BUFFER_CAPACITY = 10*1024*1024; // 10MB
-    static private ByteBuffer transferBuffer = allocateDirect(INITIAL_BUFFER_CAPACITY).order(ByteOrder.nativeOrder());
+    /**
+     * The upload scratch, one per thread: a GL thread is a heavyweight, long-lived thing, so each
+     * keeps its own lazily allocated, grow-only staging buffer that lives and dies with it. No
+     * bytes are allocated until a thread's first upload, and no lock is involved — matching the
+     * single-context-per-thread threading contract (contexts on separate threads never share).
+     */
+    private static final ThreadLocal<ByteBuffer> TRANSFER = new ThreadLocal<>();
+
+    /**
+     * @return the calling thread's transfer scratch, cleared, with at least {@code capacity}
+     *         bytes — reallocated at {@code capacity} when too small, dropping the outgrown
+     *         buffer for the GC to claim (scratch content never survives an upload, so nothing
+     *         is copied over)
+     */
+    static ByteBuffer transferBuffer(int capacity) {
+        ByteBuffer scratch = TRANSFER.get();
+        if (scratch == null || scratch.capacity() < capacity)
+            TRANSFER.set(scratch = allocateDirect(capacity).order(ByteOrder.nativeOrder()));
+        scratch.clear();
+        return scratch;
+    }
 
     /**
      * Transfers contents from TextureSource to a transferBuffer which is then used as source for glTexImage.
@@ -146,12 +164,11 @@ public class GLTexture extends GLObject {
         int requestedBufferSize = paddedBytesPerLine * uploadHeight;
         int allowedBufferSize = (int) constraint.allocate( requestedBufferSize );
 
-        if (allowedBufferSize>=requestedBufferSize) synchronized (LOCK) {
-            transferBuffer = ensureCapacity(transferBuffer, requestedBufferSize, DEFAULT_REALLOCATION_GROWTH);
-            transferBuffer.clear();
+        if (allowedBufferSize>=requestedBufferSize) {
+            ByteBuffer transfer = transferBuffer(requestedBufferSize);
 
-            //grab the upload region from the TextureSource (may or may not be transferBuffer)
-            ByteBuffer grabbed = src.grab(0, 0, uploadWidth, uploadHeight, transferBuffer, paddedBytesPerLine);
+            //grab the upload region from the TextureSource (may or may not be the transfer scratch)
+            ByteBuffer grabbed = src.grab(0, 0, uploadWidth, uploadHeight, transfer, paddedBytesPerLine);
             grabbed.flip();
 
             //if the uploaded texture image is smaller than the requested texture size
@@ -161,15 +178,14 @@ public class GLTexture extends GLObject {
             } else //initialize and upload the texture in one blow
                 glTexImage2D(target, level, internalFormat, uploadWidth, uploadHeight, 0, format, type, grabbed );
 
-        } else if (allowedBufferSize>0) synchronized (LOCK) { //if there are some upload permits
+        } else if (allowedBufferSize>0) { //if there are some upload permits
             //pad the allowedBufferSize to the next line (assuming there's no point in finer granularity than individual lines)
             int usedBufferSize = pad(allowedBufferSize, paddedBytesPerLine); //pad the allowedBufferSize to the line
-            transferBuffer = ensureCapacity(transferBuffer, usedBufferSize, DEFAULT_REALLOCATION_GROWTH);
-            transferBuffer.clear();
+            ByteBuffer transfer = transferBuffer(usedBufferSize);
 
-            //compute and grab the lines to upload into the transferbuffer
+            //compute and grab the lines to upload into the transfer scratch
             int linesToUpload = usedBufferSize/(uploadWidth*src.getPixelStride());
-            ByteBuffer grabbedBuffer = src.grab(0, 0, uploadWidth, linesToUpload, transferBuffer, paddedBytesPerLine);
+            ByteBuffer grabbedBuffer = src.grab(0, 0, uploadWidth, linesToUpload, transfer, paddedBytesPerLine);
             grabbedBuffer.flip();
 
             //initialize the texture at the requested size, then upload the section that flow control allows to be uploaded
@@ -198,22 +214,19 @@ public class GLTexture extends GLObject {
         int requestedBufferSize = paddedBytesPerLine * uploadHeight;
         int allowedBufferSize = (int) constraint.allocate( requestedBufferSize );
 
-        if (allowedBufferSize>=requestedBufferSize) synchronized (LOCK) {
-            transferBuffer = ensureCapacity(transferBuffer, requestedBufferSize, DEFAULT_REALLOCATION_GROWTH);
-            transferBuffer.clear();
+        if (allowedBufferSize>=requestedBufferSize) {
+            ByteBuffer transfer = transferBuffer(requestedBufferSize);
 
-            ByteBuffer grabbed = src.grab(0, 0, uploadWidth, uploadHeight, transferBuffer, paddedBytesPerLine);
+            ByteBuffer grabbed = src.grab(0, 0, uploadWidth, uploadHeight, transfer, paddedBytesPerLine);
             grabbed.flip();
 
             glTexSubImage2D(target, level, xOffset, yOffset, uploadWidth, uploadHeight, format, type, grabbed); //then upload just that
         } else if (allowedBufferSize>0) { //if there are some upload permits
             int usedBufferSize = pad(allowedBufferSize, paddedBytesPerLine);
-
-            transferBuffer = ensureCapacity(transferBuffer, usedBufferSize, DEFAULT_REALLOCATION_GROWTH);
-            transferBuffer.clear();
+            ByteBuffer transfer = transferBuffer(usedBufferSize);
 
             int linesToUpload = usedBufferSize/(uploadWidth*src.getPixelStride());
-            ByteBuffer grabbed = src.grab(0, 0, uploadWidth, linesToUpload, transferBuffer, paddedBytesPerLine);
+            ByteBuffer grabbed = src.grab(0, 0, uploadWidth, linesToUpload, transfer, paddedBytesPerLine);
 
             grabbed.flip();
             glTexSubImage2D(target, level, xOffset, yOffset, uploadWidth, linesToUpload, format, type, grabbed);
@@ -227,22 +240,6 @@ public class GLTexture extends GLObject {
 
 
     /////////////////////////////////////////// HELPER FUNCTIONS ///////////////////////////////////
-
-    final static private double DEFAULT_REALLOCATION_GROWTH = 1.337;
-    private static ByteBuffer ensureCapacity( ByteBuffer buf, int sizeAtLeast, double growth ) {
-        if (buf!=null && buf.capacity()>sizeAtLeast)
-            return buf;
-
-        int actualSize = (int) ( sizeAtLeast * growth );
-        ByteBuffer newBuf = allocateDirect(actualSize).order(ByteOrder.nativeOrder());
-
-        if (buf!=null) {
-            buf.flip();
-            newBuf.put( buf );
-        }
-
-        return newBuf;
-    }
 
     private static int pad(int value, int granularity) {
         return (value+granularity-1)/granularity*granularity;

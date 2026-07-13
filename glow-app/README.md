@@ -2,8 +2,9 @@
 
 The Android half of the shared-scenes story, and the proof of the **glam swap**:
 [`GlowActivity`](src/main/java/io/github/dualuse/glow/app/GlowActivity.java) draws the very same
-[`SpinningTriangle`](../glow-scenes/src/main/java/io/github/dualuse/glow/scenes/SpinningTriangle.java)
-class the desktop GLFW/Swing/SWT demos render — on a `GLSurfaceView`, over
+scene classes the desktop GLFW/Swing/SWT demos render — **tap to cycle through every ES2-clean
+scene** (all of [glow-scenes](../glow-scenes/README.md) except `VertexArrayTriangle`, whose true
+VAOs are ES 3.0) — on a `GLSurfaceView`, over
 [`glam-opengles-android`](../glam-opengles-android/README.md) instead of `glam-opengl-lwjgl`.
 No renderer changes, no runtime abstraction: the scene's static GL calls simply resolve against
 Android's GLES binding, because that provider is what

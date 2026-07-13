@@ -4,14 +4,10 @@ plugins {
 
 
 
-val osName = System.getProperty("os.name")!!
-val osArch = System.getProperty("os.arch")!!
-val lwjglNatives = when {
-    arrayOf("Linux", "SunOS", "Unix").any( osName::startsWith ) ->  "natives-linux${if (arrayOf("arm64", "aarch64","armv8").any ( osArch::startsWith )) "-arm64" else ""}"
-    arrayOf("Mac OS X", "Darwin").any( osName::startsWith ) -> "natives-macos${if (osArch.startsWith("aarch64")) "-arm64" else ""}"
-    arrayOf("Windows").any( osName::startsWith ) -> "natives-windows${if (osArch.contains("64")) if (osArch.startsWith("aarch64")) "-arm64" else "" else "natives-windows-x86"}"
-    else -> throw Error("Unrecognized or unsupported platform. Please set \"lwjglNatives\" manually")
-};
+// Platform selection is shared with glow-verify and lives in the root build.
+val lwjglNatives = rootProject.extra["lwjglNatives"] as String?
+val swtArtifact = rootProject.extra["swtArtifact"] as String?
+val isMacOs = rootProject.extra["isMacOs"] as Boolean
 
 
 dependencies {
@@ -26,13 +22,20 @@ dependencies {
     implementation(libs.lwjgl.opengl)
     implementation(libs.lwjgl.glfw)
 
-    implementation(variantOf(libs.lwjgl.glfw) { classifier(lwjglNatives)})
-    implementation (variantOf(libs.lwjgl.opengl) { classifier(lwjglNatives)})
-    implementation (variantOf(libs.lwjgl) { classifier(lwjglNatives)})
+    if (lwjglNatives != null) {
+        runtimeOnly(variantOf(libs.lwjgl.glfw) { classifier(lwjglNatives) })
+        runtimeOnly(variantOf(libs.lwjgl.opengl) { classifier(lwjglNatives) })
+        runtimeOnly(variantOf(libs.lwjgl) { classifier(lwjglNatives) })
+    }
 
     implementation (libs.lwjglx.lwjgl3.awt) { exclude(group = "org.lwjgl") }
 
-    implementation("org.eclipse.platform:org.eclipse.swt.cocoa.macosx.aarch64:3.131.0") { isTransitive = false }
+    // SWT: the artifact matching this machine's windowing system; unknown platforms still compile
+    // (Linux artifact, compile-only) - the SWT demo just cannot launch there
+    if (swtArtifact != null)
+        implementation("org.eclipse.platform:$swtArtifact:${libs.versions.swt.get()}") { isTransitive = false }
+    else
+        compileOnly("org.eclipse.platform:org.eclipse.swt.gtk.linux.x86_64:${libs.versions.swt.get()}") { isTransitive = false }
 
     testImplementation(platform("org.junit:junit-bom:5.10.0"))
     testImplementation("org.junit.jupiter:junit-jupiter")
@@ -50,8 +53,6 @@ tasks.test {
 //
 // Run any demo with e.g.:  ./gradlew :glow-demo:runHelloTriangle
 // Pass -Pframes=60 to auto-close after 60 frames (forwarded as -Dglow.demo.frames to the demo JVM).
-
-val isMacOs = arrayOf("Mac OS X", "Darwin").any(osName::startsWith)
 
 fun registerDemo(taskName: String, demoClass: String, startOnFirstThread: Boolean) =
     tasks.register<JavaExec>(taskName) {

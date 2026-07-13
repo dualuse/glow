@@ -7,14 +7,9 @@ java {
     targetCompatibility = JavaVersion.VERSION_11
 }
 
-val osName = System.getProperty("os.name")!!
-val osArch = System.getProperty("os.arch")!!
-val lwjglNatives = when {
-    arrayOf("Linux", "SunOS", "Unix").any(osName::startsWith) -> "natives-linux${if (arrayOf("arm64", "aarch64", "armv8").any(osArch::startsWith)) "-arm64" else ""}"
-    arrayOf("Mac OS X", "Darwin").any(osName::startsWith) -> "natives-macos${if (osArch.startsWith("aarch64")) "-arm64" else ""}"
-    arrayOf("Windows").any(osName::startsWith) -> "natives-windows${if (osArch.contains("64")) if (osArch.startsWith("aarch64")) "-arm64" else "" else "natives-windows-x86"}"
-    else -> throw Error("Unrecognized or unsupported platform. Please set \"lwjglNatives\" manually")
-}
+// Platform selection is shared with glow-demo and lives in the root build.
+val lwjglNatives = rootProject.extra["lwjglNatives"] as String?
+val isMacOs = rootProject.extra["isMacOs"] as Boolean
 
 dependencies {
     implementation(project(":glow-core"))
@@ -24,9 +19,11 @@ dependencies {
     implementation(libs.lwjgl)
     implementation(libs.lwjgl.opengl)
     implementation(libs.lwjgl.glfw)
-    runtimeOnly(variantOf(libs.lwjgl) { classifier(lwjglNatives) })
-    runtimeOnly(variantOf(libs.lwjgl.opengl) { classifier(lwjglNatives) })
-    runtimeOnly(variantOf(libs.lwjgl.glfw) { classifier(lwjglNatives) })
+    if (lwjglNatives != null) {
+        runtimeOnly(variantOf(libs.lwjgl) { classifier(lwjglNatives) })
+        runtimeOnly(variantOf(libs.lwjgl.opengl) { classifier(lwjglNatives) })
+        runtimeOnly(variantOf(libs.lwjgl.glfw) { classifier(lwjglNatives) })
+    }
 }
 
 /**
@@ -39,5 +36,5 @@ tasks.register<JavaExec>("verifyRendering") {
     description = "Creates a hidden GL context, renders Glow scenes, and probes pixels."
     classpath = sourceSets["main"].runtimeClasspath
     mainClass.set("io.github.dualuse.glow.verify.RenderVerifier")
-    if (osName.startsWith("Mac")) jvmArgs("-XstartOnFirstThread")
+    if (isMacOs) jvmArgs("-XstartOnFirstThread")
 }

@@ -7,6 +7,16 @@ part of the Glow library (Glow wraps GL objects, never windowing); each shell is
 of the integration pattern for its toolkit. Overview and scene descriptions: the
 [root README](../README.md#demos--scenes).
 
+## Platforms
+
+The build picks the platform pieces automatically: LWJGL natives and the SWT artifact for
+**macOS** (x86_64/arm64), **Linux** (x86_64/arm64 — X11; SWT's `GLCanvas` is GLX-based, so pure
+Wayland sessions need XWayland), and **Windows** (x86_64/arm64). macOS additionally gets
+`-XstartOnFirstThread` on the GLFW/SWT tasks (AWT/Swing must not have it) — already handled per
+task. On an unrecognized platform the build still works and only the run tasks are off the table
+(a warning says so at configuration time). Developed and routinely exercised on macOS; the other
+platforms are standard LWJGL/SWT territory but less traveled here.
+
 ## GlfwHarness
 
 [`GlfwHarness`](src/main/java/io/github/dualuse/glow/demo/GlfwHarness.java) is the reusable
