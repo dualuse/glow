@@ -29,8 +29,12 @@ jobs:
       - name: Headless ES2 rendering verification (the scenes over glam-opengles-lwjgl)
         run: xvfb-run -a ./gradlew --no-daemon :glow-verify-es:verifyRenderingEs
 
-  # The desktop modules on macOS — exercises the Apple GL driver (2.1 compat + 3.2 core paths).
-  # The Android modules are excluded (no SDK on the arm64 runners); the Linux leg covers them.
+  # The desktop modules on macOS: build, tests, parity, javadoc. No rendering verification here —
+  # GitHub's macOS runner VMs have no usable WindowServer surface ("NSGL: Failed to find a
+  # suitable pixel format"), so GL contexts cannot be created at all; the Apple GL driver paths
+  # are exercised by every local `./gradlew :glow-verify:verifyRendering` on a real Mac, and CI's
+  # rendering teeth live in the Linux legs (desktop GL + ES2 above). The Android modules are
+  # excluded (no SDK on the arm64 runners); the Linux leg covers them.
   macos:
     runs-on: macos-latest
     steps:
@@ -44,5 +48,3 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
       - name: Build the desktop modules (all tests, parity) + javadoc
         run: ./gradlew --no-daemon build javadoc -x :glow-app:build -x :glam-opengles-android:build
-      - name: Rendering verification (pixel probes, incl. the real scenes)
-        run: ./gradlew --no-daemon :glow-verify:verifyRendering

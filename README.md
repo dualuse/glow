@@ -370,8 +370,9 @@ Glow's promises are tested, not asserted:
   contexts — no golden files, self-diagnosing failures. [`glow-verify-es`](glow-verify-es/README.md)
   repeats the scene pass on a **real OpenGL ES 2.0 context** over `glam-opengles-lwjgl`, so an
   ES2-portability regression (the "works on my desktop" trap) fails CI. Every module — scenes,
-  demos, the Android APK, every provider — builds in CI, on pushes to `main` and PRs, on macOS
-  and Linux (xvfb/Mesa): [.github/workflows/ci.yml](.github/workflows/ci.yml).
+  demos, the Android APK, every provider — builds in CI on macOS and Linux, and the rendering
+  legs run headless on Linux (xvfb/Mesa — GitHub's macOS VMs cannot create GL contexts; Apple
+  driver runs happen on real Macs, routinely): [.github/workflows/ci.yml](.github/workflows/ci.yml).
 
 ## Demos & Scenes
 
