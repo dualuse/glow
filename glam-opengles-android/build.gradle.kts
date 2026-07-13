@@ -27,6 +27,13 @@ android {
         sourceCompatibility = JavaVersion.VERSION_11
         targetCompatibility = JavaVersion.VERSION_11
     }
+
+    publishing {
+        singleVariant("release") {     // the publishable AAR component, with the Central-required jars
+            withSourcesJar()
+            withJavadocJar()
+        }
+    }
 }
 
 dependencies {

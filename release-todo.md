@@ -31,48 +31,54 @@ work is uncommitted.
 
 ## 1 — Decisions and owner actions (block publishing)
 
-- [ ] **Central namespace** *(owner, portal)*: verify control of `github.com/dualuse` for
-      `io.github.dualuse` at central.sonatype.com — prefix verification covers the
-      `io.github.dualuse.glow` subgroup. Fallback: `io.github.holzschneider` (ripples through
-      group, READMEs, and consumer recipes — decide before wiring POMs). (M3 / Phase 0)
-- [ ] **Decide: publish `glam-record`?** New since the review. It is genuinely useful to
-      consumers (test their own GL code by asserting call sequences, no context needed) and is
-      contract-parity-checked like any provider. Recommendation: **publish** as an 8th artifact,
-      framed "the test double".
-- [ ] **`glow-old` heritage repo**: publish it and re-link HERITAGE.md, or leave the current
-      de-linked "not published" wording. (S3 leftover; link 404s today.)
+- [ ] **Central namespace** *(owner, portal — THE remaining publish blocker)*: sign in at
+      central.sonatype.com, add namespace `io.github.dualuse`, complete the GitHub verification
+      (a temporary public repo named after the given key under the `dualuse` org — say the word
+      and the repo creation/deletion can be done for you via the box's `gh`). Then generate a
+      **user token** (Account → Generate User Token) → `CENTRAL_PORTAL_USERNAME`/`_PASSWORD` env
+      vars for `./gradlew publishAggregationToCentralPortal`. Also needed at release time: an
+      ASCII-armored **GPG key** in `GLOW_SIGNING_KEY`/`GLOW_SIGNING_PASSWORD` (signing is wired,
+      dormant until the env vars exist).
+- [x] **`glam-record`: published** as the 8th artifact ("the test double") — 2026-07-14.
+- [x] **`glow-old`: public and re-linked** (2026-07-14). Plot twist: `Holzschneider/glow-old`
+      already existed as a *private* repo (hence the 404) and is verifiably the 2018–2019
+      `de.dualuse.glow` production library (~7,300 LOC). Flipped to public; HERITAGE.md links it
+      again.
 - [ ] **Android witness** *(owner, device)*: install the APK and tap through all seven scenes —
       upgrades M14's "cycles them all" from compiled to witnessed, and eyeballs the cross-scene
       depth-state fix on the platform that shares one context by design.
 
-## 2 — Publishing machinery (M3, M6 / Phase 3)
+## 2 — Publishing machinery (M3, M6 / Phase 3) — **done 2026-07-14**
 
-- [ ] **`options.release = 11`** on every module (M6) — source/target alone lets a post-11 API
+- [x] **`options.release = 11`** on every module (M6) — source/target alone lets a post-11 API
       slip through when building on JDK 21/24; one `tasks.withType<JavaCompile>` line in the
       root build covers all java modules (AGP modules: `compileOptions` already set).
-- [ ] **`maven-publish` + full POM metadata** (name, description, url, MIT `<licenses>`,
+- [x] **`maven-publish` + full POM metadata** (name, description, url, MIT `<licenses>`,
       `<developers>`, `<scm>`) for the publishable set:
-      `glam-constants`, `glam-api`, `glam-record`(?), `glam-opengl-lwjgl`, `glam-opengles-lwjgl`,
+      `glam-constants`, `glam-api`, `glam-record`, `glam-opengl-lwjgl`, `glam-opengles-lwjgl`,
       `glam-opengles-android`, `glow-core`, `glow-scenes`.
       Internal, never published: glow-demo, glow-verify, glow-verify-es, glow-app.
-- [ ] **glam-opengles-android**: AGP `publishing { singleVariant("release") { withSourcesJar();
+- [x] **glam-opengles-android**: AGP `publishing { singleVariant("release") { withSourcesJar();
       withJavadocJar() } }` — without it there is no publishable AAR component.
-- [ ] **Sources + javadoc jars** for the java modules (`withSourcesJar()`/`withJavadocJar()` —
+- [x] **Sources + javadoc jars** for the java modules (`withSourcesJar()`/`withJavadocJar()` —
       javadoc is already warning-clean; archives already reproducible per S5).
-- [ ] **POM scope audit**: glow-core's `compileOnlyApi(glam-api)` must surface as `provided`
-      scope in the *POM* (Gradle module metadata is right by construction; pure-Maven consumers
-      read the POM). Inspect the generated POM before anything ships — this is the load-bearing
-      line of the whole two-line consumer recipe. Also confirm glow-core's POM references
-      glam-constants (`compile`) and that every referenced module is itself in the publishable set.
-- [ ] **GPG signing** (`signing` plugin, in-memory key via env vars so CI can sign).
-- [ ] **Central Portal upload path**: Sonatype's Portal has no official Gradle plugin — pick one
-      of: `com.gradleup.nmcp` (lightweight, Portal-native; recommended), JReleaser, or manual
-      bundle upload. Wire it for all publishable modules.
-- [ ] **MILESTONE — `publishToMavenLocal` + clean-machine consumer smoke**: the two-line recipe
-      (`implementation("io.github.dualuse.glow:glow-core")` + `runtimeOnly(provider)`) against
-      `mavenLocal()` on a machine (or stripped env) **without an Android SDK** — this doubles as
-      the M13 consumption test, and once Central is live, `includeBuild` stops being the primary
-      recipe anyway (then just document the SDK caveat).
+- [x] **POM scope audit — and it caught the hazard it existed for**: Gradle publishes
+      `compileOnlyApi(glam-api)` into the POM with **`compile` scope**, which for Maven readers
+      means the throwing contract lands on consumer *runtime* classpaths — the provider-shadowing
+      hazard. `pom.withXml` now rewrites that entry to `provided` (with a hard `require` that
+      exactly one exists); verified in the generated POM, plus glam-constants `compile` ✓,
+      scenes → glow-core `compile` ✓, AAR POM ✓.
+- [x] **GPG signing wired** (in-memory key from `GLOW_SIGNING_KEY`/`GLOW_SIGNING_PASSWORD`; dormant without them, so local publishes stay unsigned — the key itself is a §1 owner item).
+- [x] **Central Portal upload path: `com.gradleup.nmcp` v1.6.1** (aggregation plugin at the
+      root; `./gradlew publishAggregationToCentralPortal`, credentials from
+      `CENTRAL_PORTAL_USERNAME`/`_PASSWORD`, `USER_MANAGED` publishing — review in the portal UI
+      before release).
+- [x] **MILESTONE reached (2026-07-14)**: all 8 modules publish to mavenLocal (jar + sources +
+      javadoc + POM + module metadata; AAR for Android), and a fresh consumer project using the
+      exact two-line recipe **compiles raw `gl*` calls and runs**, with `Glam.active()` resolving
+      to the provider jar from the local repo and glam-api verified absent from the runtime
+      classpath. The consumer build touches no Android tooling — SDK-free by construction; the
+      `includeBuild` SDK caveat is now documented in the README (closes M13's consumption half).
 
 ## 3 — Release automation + CI hardening (M4 / Phase 4)
 

@@ -263,7 +263,7 @@ no git at all falls back to `0.0.0-nogit`. All three tag cases verified in a scr
 history, per the author's explicit OK). **The first release is now literally
 `git tag -a v0.1.0`.**
 
-**M3 — The entire Maven publication layer is missing.** No `maven-publish`, no publications, no POM
+**M3 ✅ — The entire Maven publication layer is missing.** *(Handled 2026-07-14 — see release-todo.md §2: maven-publish + POMs for 8 modules, provided-scope rewrite, sources/javadoc jars, singleVariant AAR, signing wired, nmcp Portal upload, mavenLocal + consumer smoke green. Namespace verification remains the owner's portal action.)* No `maven-publish`, no publications, no POM
 metadata (name/description/url/licenses/developers/scm — all required by the Central Portal), no
 `withSourcesJar()`/`withJavadocJar()`, no GPG signing, and glam-opengles-android lacks AGP's
 `publishing { singleVariant("release") { … } }` (without it there is no publishable AAR component).
@@ -282,7 +282,7 @@ assemble` or `build`), build `:glow-app:assembleDebug`, an ES leg (run the verif
 glam-opengles-lwjgl, and/or an emulator smoke test), and point glow-verify at the actual
 glow-scenes classes (add the dependency; keep the analytical probes).
 
-**M6 — Bytecode targeting is source/target only.** Every module sets
+**M6 ✅ — Bytecode targeting is source/target only.** *(Handled 2026-07-14: `options.release = 11` on every java module via the root build.)* Every module sets
 `sourceCompatibility/targetCompatibility = 11` but nothing sets `options.release = 11`, so building
 on JDK 21/24 compiles Java 11 bytecode *against the newer JDK's class library* — a post-11 API
 reference would compile fine and throw `NoSuchMethodError` on a real Java 11 runtime. (Spot-checks
@@ -406,7 +406,7 @@ discard and retry-on-next-use, once-per-link resolution), UniformWriter landings
 flush, GLVertexAttrib draw discipline, GLVertexArray capture-once, GLFramebuffer
 attach+completeness. 97 + 14 = 111 tests.
 
-**M13 ◐ — Demo/consumption portability is macOS-arm64-shaped.**
+**M13 ✅ — Demo/consumption portability is macOS-arm64-shaped.**
 SWT is hard-pinned to `org.eclipse.swt.cocoa.macosx.aarch64` (glow-demo/build.gradle.kts:35) — the
 demo crashes on every other platform while the docs present it platform-neutrally; the LWJGL
 natives selector has a broken 32-bit-Windows branch (string-concat produces the nonexistent
@@ -423,6 +423,11 @@ warning + skipped natives instead of a configuration-time `throw` that broke eve
 `-XstartOnFirstThread` stays macOS-only, per task. Demos remain routinely exercised on macOS only
 (by design — "ok-ish"); Linux/Windows now resolve the right artifacts but are less traveled. The
 **includeBuild-without-Android-SDK consumption question remains open**.
+**✅ Closed (2026-07-14):** the published artifacts are the SDK-free consumption path (proven by a
+clean two-line-recipe consumer against mavenLocal touching no Android tooling), and the README now
+documents that the `includeBuild` contributor path wants an Android SDK. Bonus datapoint from CI:
+AGP 8.11.2 *configures* fine without an SDK (the macOS runners have none) as long as no Android
+task runs.
 
 **M14 ✅ — Android/ES claims overstate.** The shipped app draws only `SpinningTriangle`
 ("drawn unchanged on desktop and Android" in the README's module table overstates), and per

@@ -210,7 +210,9 @@ dispatch cost.
 | a platform-independent library of rendering code | `glow-core` only — the GL contract rides along at compile time |
 
 Glow is not yet on Maven Central; until then, consume it as a
-[Gradle included build](https://docs.gradle.org/current/userguide/composite_builds.html):
+[Gradle included build](https://docs.gradle.org/current/userguide/composite_builds.html)
+(note: the included build configures Glow's Android modules too, so it wants an Android SDK on
+the machine — the published artifacts will have no such requirement):
 
 ```kotlin
 // settings.gradle.kts of YOUR project

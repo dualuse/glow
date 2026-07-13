@@ -6,6 +6,7 @@ material = "1.13.0"
 
 lwjgl = "3.3.6"
 lwjgl3-awt = "0.2.3"
+nmcp = "1.6.1"
 swt = "3.131.0"
 
 [libraries]
@@ -22,6 +23,7 @@ lwjgl-opengles = { group = "org.lwjgl", name = "lwjgl-opengles", version.ref = "
 lwjglx-lwjgl3-awt = { group = "org.lwjglx", name = "lwjgl3-awt", version.ref = "lwjgl3-awt" }
 
 [plugins]
+nmcp-aggregation = { id = "com.gradleup.nmcp.aggregation", version.ref = "nmcp" }
 android-application = { id = "com.android.application", version.ref = "agp" }
 android-library = { id = "com.android.library", version.ref = "agp" }
 
