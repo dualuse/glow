@@ -12,14 +12,22 @@ work is uncommitted.
 
 ---
 
-## 0 — Land what is in flight
+## 0 — Land what is in flight — **done 2026-07-13**
 
-- [ ] **Commit the B13 work** (uncommitted: CI rewrite, verifier showcase pass, `glow-verify-es`,
-      the scene depth/clear self-containedness fixes).
-- [ ] **Push and watch the first CI run.** Two things run for the very first time there: the
-      Linux `./gradlew build` of *everything* (incl. the APK on the runner's Android SDK) and
-      the **ES2 leg** — `glow-verify-es` has never executed anywhere (macOS has no ES contexts).
-      Expect possible iteration on Mesa/EGL/`libGLESv2` quirks; that is the point of the leg.
+- [x] **B13 work committed** (`7a62673`), plus a follow-up (`e23afd1`, see below).
+- [x] **Pre-flighted the whole Linux CI sequence on the local Linux box first** (Ubuntu 24.04):
+      full build incl. APK in 1m29s, all 26 desktop probes on Mesa/llvmpipe, and the **first-ever
+      ES2 execution: all 8 probes green** (ES 3.2 Mesa context). Field find: NVIDIA's EGL vendor
+      library segfaults at JVM *teardown* on boxes with NVIDIA drivers — pin Mesa via
+      `__EGL_VENDOR_LIBRARY_FILENAMES`; documented in glow-verify-es's README. CI unaffected.
+- [x] **Repo live: `github.com/dualuse/glow`** — the 2-commit ancestor preserved on the
+      `heritage` branch, `develop` removed, `main` (full project history) is the default.
+      (Side effect: control of the `dualuse` org is demonstrated — good for §1's namespace
+      verification.)
+- [x] **First CI run watched, second run fully green** (`linux ✓ macos ✓`). One reality lesson:
+      GitHub's macOS runner VMs cannot create GL contexts at all ("NSGL: Failed to find a
+      suitable pixel format") — the macOS leg is now build/tests/javadoc-only, and CI's rendering
+      teeth are the Linux desktop-GL + ES2 legs (plus real-Mac local runs).
 
 ## 1 — Decisions and owner actions (block publishing)
 
